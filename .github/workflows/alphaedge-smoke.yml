@@ -1,0 +1,56 @@
+name: AlphaEdge smoke checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check application JavaScript syntax
+        run: node --check app.js
+
+      - name: Check admin inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("admin.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script>", html, re.I)
+          inline = [body for attrs, body in scripts if not re.search(r"\\bsrc\\s*=", attrs, re.I) and body.strip()]
+          if not inline:
+              raise SystemExit("No inline admin script found")
+          Path("/tmp/admin-inline.js").write_text(inline[-1], encoding="utf-8")
+          PY
+          node --check /tmp/admin-inline.js
+
+      - name: Validate Vercel routes
+        run: |
+          node -e "const v=require('./vercel.json'); const r=v.rewrites||[]; for (const p of ['/a-x7k2','/terms','/d']) if (!r.some(x=>x.source===p)) throw new Error('Missing rewrite: '+p)"
+          node -e "JSON.parse(require('fs').readFileSync('vercel.json','utf8'))"
+
+      - name: Check patch whitespace
+        run: git diff --check
+
+      - name: Guard against server secrets in frontend
+        run: |
+          if grep -Ein 'SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|service_role' app.js admin.html index.html; then
+            echo "A server-side secret reference was found in frontend files."
+            exit 1
+          fi
