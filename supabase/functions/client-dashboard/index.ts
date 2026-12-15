@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
   try {
     const tokenHash = await sha256Hex(token);
     const query = new URLSearchParams({
-      select: "id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at",
+      select: "id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,payment_method,payment_ref,payment_claimed_at",
       id: "eq." + id,
       access_token_hash: "eq." + tokenHash,
       limit: "1",
@@ -107,7 +107,34 @@ Deno.serve(async (req: Request) => {
     const client = Array.isArray(rows) ? rows[0] : null;
     if (!client) return json(401, { error: "invalid_link" }, origin);
 
-    return json(200, { client }, origin);
+    const settingsQuery = new URLSearchParams({
+      select: "payments_enabled,upi_id,upi_name,qr_image_url,usdt_address,usdt_network,price_starter,updated_at",
+      id: "eq.1",
+      limit: "1",
+    });
+    const settingsResponse = await fetch(
+      projectUrl + "/rest/v1/ae_settings?" + settingsQuery.toString(),
+      {
+        method: "GET",
+        headers: {
+          apikey: secretKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      },
+    );
+
+    if (!settingsResponse.ok) {
+      const diagnostic = await settingsResponse.text();
+      console.error("Payment settings lookup failed:", settingsResponse.status, diagnostic.slice(0, 300));
+      return json(503, { error: "dashboard_unavailable" }, origin);
+    }
+
+    const settingsRows = await settingsResponse.json();
+    const settings = Array.isArray(settingsRows) ? settingsRows[0] : null;
+    if (!settings) return json(503, { error: "dashboard_unavailable" }, origin);
+
+    return json(200, { client, settings });
   } catch (error) {
     console.error("Client dashboard error:", error);
     return json(500, { error: "dashboard_unavailable" }, origin);
