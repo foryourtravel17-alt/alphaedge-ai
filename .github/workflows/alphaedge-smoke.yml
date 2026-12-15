@@ -30,6 +30,24 @@ jobs:
       - name: Check bars API syntax
         run: node --check api/bars.js
 
+      - name: Check canvas chart renderer syntax
+        run: node --check charts.js
+
+      - name: Check chart renderer requirements
+        run: |
+          grep -q 'DELAYED · ILLUSTRATIVE · ' charts.js
+          grep -q 'Number(bars\[0\].time)\*1000' charts.js
+          grep -q 'data-tab="watchlist"' charts.js
+          grep -q 'data-frame' charts.js
+          grep -q 'aeEma' charts.js
+          grep -q 'aeVwap' charts.js
+          grep -q '/data/bars/' charts.js
+          grep -q 'includeFiles' vercel.json
+          grep -q '/charts.js' index.html
+          grep -q -- '--bg:#0a0a0c' style.css
+          grep -q -- '--surface:#131316' style.css
+          grep -q -- '--border:#26262c' style.css
+
       - name: Check admin inline JavaScript syntax
         shell: bash
         run: |
