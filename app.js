@@ -1,21 +1,199 @@
 (() => {
 'use strict';
-const DB_KEY='ae_db',app=document.getElementById('app'),params=new URLSearchParams(location.search),clientId=params.get('id'),token=params.get('t');let clients=[],chart=null,tickTimer=null,activityTimer=null,currentClient=null,livePnl=0;
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(Number(v)||0),num=v=>new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(Number(v)||0),statusClass=s=>({ACTIVE:'status-active',PAUSED:'status-paused',AWAITING_PAYMENT:'status-awaiting',PENDING_VERIFY:'status-pending'})[s]||'status-inactive';
-function readDatabase(){try{const v=localStorage.getItem(DB_KEY);return v?JSON.parse(v):null}catch(e){console.warn('Local cache read failed',e);return null}}
-async function loadDatabase(){try{const r=await fetch('/data/clients.json',{cache:'no-store'});if(!r.ok)throw Error('Server returned '+r.status);const data=await r.json();if(!Array.isArray(data))throw Error('Invalid client database format');clients=data;try{localStorage.setItem(DB_KEY,JSON.stringify(clients))}catch(e){console.warn('Cache write failed',e)}return}catch(e){console.warn('Server database unavailable',e);const cached=readDatabase();if(Array.isArray(cached)){clients=cached;return}throw Error('Unable to load database: server unavailable and no offline cache exists')}}
-function stop(){clearInterval(tickTimer);clearInterval(activityTimer);tickTimer=activityTimer=null;if(chart){chart.destroy();chart=null}}
-function message(title,body,icon='!'){stop();app.innerHTML='<div class="panel error-screen"><div class="lock-icon">'+esc(icon)+'</div><h2>'+esc(title)+'</h2><p class="muted">'+esc(body)+'</p></div>'}
-function curveFor(c){if(Array.isArray(c.curve)&&c.curve.length>1)return c.curve.slice(-30).map(Number);let seed=[...String(c.id||'AE')].reduce((a,x)=>a+x.charCodeAt(0),0),base=Math.max(100,Number(c.capital)||1000),a=[];for(let i=0;i<30;i++){seed=(seed*9301+49297)%233280;a.push(Math.max(0,base+i/29*base*.035+((seed/233280)-.5)*base*.018))}return a}
-function drawChart(values){const el=document.getElementById('capitalChart');if(!el||!window.Chart)return;const ctx=el.getContext('2d'),g=ctx.createLinearGradient(0,0,0,220);g.addColorStop(0,'rgba(34,197,94,.22)');g.addColorStop(1,'rgba(34,197,94,0)');chart=new Chart(ctx,{type:'line',data:{labels:values.map((_,i)=>'T'+(i+1)),datasets:[{data:values,borderColor:'#22c55e',backgroundColor:g,fill:true,tension:.35,borderWidth:2,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>money(x.parsed.y)}}},scales:{x:{display:false},y:{grid:{color:'rgba(107,125,146,.12)'},ticks:{color:'#6b7d92',maxTicksLimit:5,callback:v=>money(v)}}}}})}
-function dashboard(c){stop();currentClient=c;livePnl=Number(c.pnlToday)||0;const curve=curveFor(c),active=c.status==='ACTIVE'&&c.access===true;app.innerHTML=`
-<section class="panel"><div class="hero-row"><div><div class="eyebrow">WELCOME BACK</div><h1 class="client-name">${esc(c.name)}</h1><div class="muted small mono">${esc(c.id)} · ${esc(c.ticket)}</div></div><span class="${statusClass(c.status)}">${esc(String(c.status).replaceAll('_',' '))}</span></div><div class="divider"></div><div class="hero-row"><div><div class="metric-label">Today's P&amp;L</div><div id="pnlValue" class="metric-value ${livePnl>=0?'positive':'negative'}">${money(livePnl)}</div><div class="metric-foot small">Illustrative dashboard value</div></div><div style="text-align:right"><div class="metric-label">Account capital</div><div class="metric-value">${money(c.capital)}</div><div class="metric-foot small">${esc(c.plan)} PLAN</div></div></div></section>
-<section class="stats-grid"><div class="stat-card"><div class="stat-label">Win rate</div><div class="stat-value">${num(c.winRate)}%</div></div><div class="stat-card"><div class="stat-label">Total trades</div><div class="stat-value">${num(c.trades)}</div></div><div class="stat-card"><div class="stat-label">Plan</div><div class="stat-value">${esc(c.plan)}</div></div><div class="stat-card"><div class="stat-label">Access</div><div class="stat-value ${active?'positive':'negative'}">${active?'ENABLED':'LOCKED'}</div></div></section>
-<section class="panel"><div class="panel-head"><div><div class="eyebrow">PERFORMANCE OVERVIEW</div><strong>Capital curve</strong></div><span class="chart-legend">SIMULATED</span></div><div class="chart-wrap"><canvas id="capitalChart"></canvas></div></section>
-<section class="panel"><div class="eyebrow">ACCOUNT DETAILS</div><div class="info-row"><span class="muted">Client ID</span><strong class="mono">${esc(c.id)}</strong></div><div class="info-row"><span class="muted">Registered phone</span><strong>${esc(c.phone)}</strong></div><div class="info-row"><span class="muted">Joined</span><strong>${esc(c.joined)}</strong></div><div class="info-row"><span class="muted">Withdrawals</span><strong class="muted">Not available in demo</strong></div></section>
-<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">LIVE UI</span></div><div id="activityList" class="muted small">Session initialized · Demo mode active.</div></section>
-<div class="notice"><strong>Risk disclosure:</strong> This interface is a demonstration. It does not execute trades, hold funds, verify payments, or provide broker-confirmed returns.</div>`;
-drawChart(curve);const msgs=['Demo market tick refreshed.','Risk monitor: demo mode.','Dashboard UI heartbeat received.'];tickTimer=setInterval(()=>{livePnl+=(Math.random()-.48)*Math.max(1,Math.abs(livePnl)*.012+1);const el=document.getElementById('pnlValue');if(el){el.textContent=money(livePnl);el.className='metric-value '+(livePnl>=0?'positive':'negative')}},1600);activityTimer=setInterval(()=>{const el=document.getElementById('activityList');if(el)el.textContent=msgs[Math.floor(Math.random()*msgs.length)]},3200)}
-async function init(){if(!clientId||!token){message('Client link required','Open the personal access link shared by AlphaEdge AI support.','↗');return}try{await loadDatabase()}catch(e){message('Dashboard unavailable',e.message);return}const c=clients.find(x=>x.id===clientId&&x.token===token);if(!c){message('Invalid access link','This client ID or token is not recognized. Request a fresh link from support.','×');return}if(c.access!==true||c.status!=='ACTIVE'){app.innerHTML='<section class="panel locked-screen"><div class="lock-icon">⌑</div><div class="eyebrow">ALPHAEDGE ACCESS CONTROL</div><h1 class="client-name">Access pending</h1><p class="muted">Hi '+esc(c.name)+', your dashboard is locked while your subscription is verified.</p><div class="info-row"><span class="muted">Client ID</span><strong class="mono">'+esc(c.id)+'</strong></div><div class="info-row"><span class="muted">Current status</span><strong>'+esc(c.status.replaceAll('_',' '))+'</strong></div><div class="info-row"><span class="muted">Plan</span><strong>'+esc(c.plan)+'</strong></div></section><div class="notice"><strong>Next step:</strong> Contact the administrator for payment verification and access activation.</div>';return}dashboard(c)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInterval(tickTimer);clearInterval(activityTimer);tickTimer=activityTimer=null}else if(currentClient&&!tickTimer)dashboard(currentClient)});init();
+
+const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
+const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard';
+const app = document.getElementById('app');
+const params = new URLSearchParams(location.search);
+const clientId = params.get('id') || '';
+const token = params.get('t') || '';
+let chart = null;
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]));
+const money = value => new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 2
+}).format(Number(value) || 0);
+const number = value => new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 1
+}).format(Number(value) || 0);
+const statusClass = status => ({
+  ACTIVE: 'status-active',
+  PAUSED: 'status-paused',
+  AWAITING_PAYMENT: 'status-awaiting',
+  PENDING_VERIFY: 'status-pending'
+}[status] || 'status-inactive');
+
+function stopChart() {
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+}
+
+function showMessage(title, body, icon = '!') {
+  stopChart();
+  app.innerHTML = '<section class="panel error-screen">' +
+    '<div class="lock-icon">' + esc(icon) + '</div>' +
+    '<h2>' + esc(title) + '</h2>' +
+    '<p class="muted">' + esc(body) + '</p></section>';
+}
+
+function renderPending(client) {
+  stopChart();
+  app.innerHTML =
+    '<section class="panel locked-screen">' +
+      '<div class="lock-icon">⌑</div>' +
+      '<div class="eyebrow">ALPHAEDGE ACCESS CONTROL</div>' +
+      '<h1 class="client-name">Access pending</h1>' +
+      '<p class="muted">Hi ' + esc(client.name) +
+      ', your dashboard is locked while your subscription is verified.</p>' +
+      '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' +
+      esc(client.id) + '</strong></div>' +
+      '<div class="info-row"><span class="muted">Current status</span><strong>' +
+      esc(String(client.status).replaceAll('_', ' ')) + '</strong></div>' +
+      '<div class="info-row"><span class="muted">Plan</span><strong>' +
+      esc(client.plan) + '</strong></div></section>' +
+    '<div class="notice"><strong>Next step:</strong> Contact AlphaEdge support after your subscription has been verified.</div>';
+}
+
+function renderCurve(values) {
+  const points = Array.isArray(values) ? values.map(Number).filter(Number.isFinite) : [];
+  if (points.length < 2 || !window.Chart) {
+    return '<section class="panel"><div class="eyebrow">PERFORMANCE OVERVIEW</div>' +
+      '<strong>Capital curve</strong><p class="muted small">No verified performance history has been added to this account yet.</p></section>';
+  }
+  return '<section class="panel"><div class="panel-head"><div><div class="eyebrow">PERFORMANCE OVERVIEW</div>' +
+    '<strong>Capital curve</strong></div><span class="chart-legend">SAVED DATA</span></div>' +
+    '<div class="chart-wrap"><canvas id="capitalChart"></canvas></div></section>';
+}
+
+function drawCurve(values) {
+  const el = document.getElementById('capitalChart');
+  const points = Array.isArray(values) ? values.map(Number).filter(Number.isFinite) : [];
+  if (!el || points.length < 2 || !window.Chart) return;
+  const ctx = el.getContext('2d');
+  const fill = ctx.createLinearGradient(0, 0, 0, 220);
+  fill.addColorStop(0, 'rgba(34,197,94,.22)');
+  fill.addColorStop(1, 'rgba(34,197,94,0)');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: points.map((_, index) => 'P' + (index + 1)),
+      datasets: [{
+        data: points,
+        borderColor: '#22c55e',
+        backgroundColor: fill,
+        fill: true,
+        tension: .25,
+        borderWidth: 2,
+        pointRadius: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { display: false },
+        y: {
+          grid: { color: 'rgba(107,125,146,.12)' },
+          ticks: {
+            color: '#6b7d92',
+            maxTicksLimit: 5,
+            callback: value => money(value)
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderDashboard(client) {
+  stopChart();
+  const active = client.status === 'ACTIVE' && client.access === true;
+  const pnl = Number(client.pnl_today) || 0;
+  const updated = client.updated_at
+    ? new Date(client.updated_at).toLocaleString()
+    : 'Not available';
+
+  app.innerHTML =
+    '<section class="panel">' +
+      '<div class="hero-row"><div><div class="eyebrow">WELCOME BACK</div>' +
+      '<h1 class="client-name">' + esc(client.name) + '</h1>' +
+      '<div class="muted small mono">' + esc(client.id) + ' · ' + esc(client.ticket) + '</div></div>' +
+      '<span class="' + statusClass(client.status) + '">' +
+      esc(String(client.status).replaceAll('_', ' ')) + '</span></div>' +
+      '<div class="divider"></div>' +
+      '<div class="hero-row"><div><div class="metric-label">Today\'s P&amp;L</div>' +
+      '<div class="metric-value ' + (pnl >= 0 ? 'positive' : 'negative') + '">' + money(pnl) + '</div>' +
+      '<div class="metric-foot small">Admin-entered / broker feed pending</div></div>' +
+      '<div style="text-align:right"><div class="metric-label">Account capital</div>' +
+      '<div class="metric-value">' + money(client.capital) + '</div>' +
+      '<div class="metric-foot small">' + esc(client.plan) + ' PLAN</div></div></div>' +
+    '</section>' +
+    '<section class="stats-grid">' +
+      '<div class="stat-card"><div class="stat-label">Win rate</div><div class="stat-value">' + number(client.win_rate) + '%</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Total trades</div><div class="stat-value">' + number(client.trades) + '</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Plan</div><div class="stat-value">' + esc(client.plan) + '</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Access</div><div class="stat-value ' + (active ? 'positive' : 'negative') + '">' + (active ? 'ENABLED' : 'LOCKED') + '</div></div>' +
+    '</section>' +
+    renderCurve(client.curve) +
+    '<section class="panel"><div class="eyebrow">ACCOUNT DETAILS</div>' +
+      '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+      '<div class="info-row"><span class="muted">Registered phone</span><strong>' + esc(client.phone || 'Not provided') + '</strong></div>' +
+      '<div class="info-row"><span class="muted">Joined</span><strong>' + esc(client.joined || '—') + '</strong></div>' +
+      '<div class="info-row"><span class="muted">Last updated</span><strong>' + esc(updated) + '</strong></div>' +
+    '</section>' +
+    '<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">ACCOUNT STATUS</span></div>' +
+      '<p class="muted small">No broker or trading activity feed is connected. Account metrics shown here are those saved by AlphaEdge support.</p></section>' +
+    '<div class="notice"><strong>Important:</strong> AlphaEdge AI currently displays account data entered by the administrator. It does not execute trades, hold funds, verify payments automatically, or show broker-verified returns.</div>';
+
+  drawCurve(client.curve);
+}
+
+async function loadClient() {
+  if (!clientId || !token) {
+    showMessage('Client link required', 'Open the personal access link shared by AlphaEdge AI support.', '↗');
+    return;
+  }
+
+  try {
+    const response = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY
+      },
+      cache: 'no-store',
+      body: JSON.stringify({ id: clientId, token })
+    });
+
+    let payload = {};
+    try { payload = await response.json(); } catch (_) {}
+    if (!response.ok || !payload.client) {
+      if (response.status === 401) {
+        showMessage('Invalid or expired client link', 'Ask AlphaEdge support to issue a fresh secure access link.', '×');
+      } else {
+        showMessage('Dashboard temporarily unavailable', 'The secure dashboard service could not complete the request. Please try again later.', '!');
+      }
+      return;
+    }
+
+    const client = payload.client;
+    if (client.access !== true || client.status !== 'ACTIVE') {
+      renderPending(client);
+      return;
+    }
+    renderDashboard(client);
+  } catch (error) {
+    console.error('Dashboard load failed:', error);
+    showMessage('Connection error', 'Check your internet connection and reload this page.', '!');
+  }
+}
+
+loadClient();
 })();
