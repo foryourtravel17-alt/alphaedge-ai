@@ -42,3 +42,11 @@ Dashboard values are administrative records until a broker integration is config
 
 ## Project handover
 See [`HANDOVER.md`](./HANDOVER.md) for the complete setup history, architecture, deployment process, admin/client operating workflow, security notes, demo-data status, and remaining acceptance tests.
+
+
+## Production security notes
+- Admin route: `/a-x7k2` (Vercel rewrite to `admin.html`).
+- Terms route: `/terms` (Vercel rewrite to `terms.html`).
+- If the production domain changes, update the origin allowlist in `supabase/functions/client-dashboard/index.ts` and redeploy the Edge Function.
+- Keep Supabase Auth leaked password protection ON.
+- All account amounts are formatted in INR (₹) using the en-IN locale.
