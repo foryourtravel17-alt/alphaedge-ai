@@ -29,14 +29,39 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import re
+          from html.parser import HTMLParser
           from pathlib import Path
-          html = Path("admin.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script>", html, re.I)
-          inline = [body for attrs, body in scripts if not re.search(r"\\bsrc\\s*=", attrs, re.I) and body.strip()]
-          if not inline:
+
+          class InlineScripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.capture = False
+                  self.external = False
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.capture = True
+                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      self.parts = []
+
+              def handle_data(self, data):
+                  if self.capture and not self.external:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.capture:
+                      body = "".join(self.parts).strip()
+                      if body:
+                          self.scripts.append(body)
+                      self.capture = False
+
+          parser = InlineScripts()
+          parser.feed(Path("admin.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
               raise SystemExit("No inline admin script found")
-          Path("/tmp/admin-inline.js").write_text(inline[-1], encoding="utf-8")
+          Path("/tmp/admin-inline.js").write_text(parser.scripts[-1], encoding="utf-8")
           PY
           node --check /tmp/admin-inline.js
 
