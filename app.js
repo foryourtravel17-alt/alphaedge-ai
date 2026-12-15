@@ -427,7 +427,21 @@ function renderDashboard(client) {
   // Keep the client view focused on account performance and client requests.
   // These records are admin-maintained; they are not synchronized to a broker.
   app.innerHTML =
-    '<section class="panel">' +
+    '<section class="terminal-banner">' +
+      '<div class="terminal-banner-grid"></div><div class="terminal-banner-copy">' +
+      '<div class="eyebrow">ALPHAEDGE PRIVATE CLIENT SUITE</div>' +
+      '<div class="terminal-kicker">PRECISION. DISCIPLINE. CONTROL.</div>' +
+      '<p>One clear view of your account activity and requests.</p>' +
+      '<div class="terminal-badges"><span>SECURE CLIENT AREA</span><span>PERSONAL ACCOUNT</span></div></div>' +
+      '<div class="terminal-art" aria-hidden="true"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>' +
+      '<svg viewBox="0 0 360 190" role="presentation"><defs><linearGradient id="edgeLine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ce1c0"/><stop offset="1" stop-color="#7897ff"/></linearGradient><linearGradient id="edgeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ce1c0" stop-opacity=".28"/><stop offset="1" stop-color="#5ce1c0" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="M8 150 L48 133 L82 143 L118 96 L151 112 L190 73 L224 90 L260 43 L296 59 L348 17 L348 184 L8 184Z" fill="url(#edgeFill)"/>' +
+      '<path d="M8 150 L48 133 L82 143 L118 96 L151 112 L190 73 L224 90 L260 43 L296 59 L348 17" fill="none" stroke="url(#edgeLine)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<g stroke="#5ce1c0" stroke-width="2" opacity=".85"><path d="M48 112v42m-7-28h14M91 101v51m-7-31h14M145 76v55m-7-36h14M202 53v54m-7-35h14M274 24v61m-7-38h14"/></g>' +
+      '<g fill="#9ab4ca" opacity=".18"><path d="M8 45H350M8 90H350M8 135H350M8 180H350"/></g></svg>' +
+      '<div class="art-caption">MARKET-STYLE VISUAL <span>ILLUSTRATIVE</span></div></div></section>' +
+    '<section class="terminal-section-head"><div><div class="eyebrow">ACCOUNT CENTRE</div><h2>Portfolio overview</h2></div><span class="terminal-data-note">BROKER FEED NOT CONNECTED</span></section>' +
+    '<section class="panel account-hero">' +
       '<div class="hero-row"><div><div class="eyebrow">CLIENT PERFORMANCE</div>' +
       '<h1 class="client-name">' + esc(client.name) + '</h1></div>' +
       '<span class="' + statusClass(client.status) + '">' +
@@ -440,6 +454,7 @@ function renderDashboard(client) {
       '<div class="metric-foot small">' + esc(client.plan) + ' PLAN</div></div></div>' +
     '</section>' +
     '<section class="stats-grid">' +
+
       '<div class="stat-card"><div class="stat-label">Win rate</div><div class="stat-value">' + number(client.win_rate) + '%</div></div>' +
       '<div class="stat-card"><div class="stat-label">Total trades</div><div class="stat-value">' + number(client.trades) + '</div></div>' +
     '</section>' +
