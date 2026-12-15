@@ -1,21 +1,54 @@
 {
   "rewrites": [
-    { "source": "/a-x7k2", "destination": "/admin.html" },
-    { "source": "/terms", "destination": "/terms.html" },
-    { "source": "/d", "destination": "/index.html" }
+    {
+      "source": "/a-x7k2",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/d",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/api/bars",
+      "destination": "/api/bars.js"
+    }
   ],
   "headers": [
     {
       "source": "/(app.js|style.css|index.html|admin.html)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
       ]
     },
     {
       "source": "/data/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/bars.js": {
+      "includeFiles": "data/bars/**"
+    }
+  }
 }

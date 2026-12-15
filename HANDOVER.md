@@ -33,6 +33,8 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 | `vercel.json` | Clean routes and no-store cache headers |
 | `supabase/migrations/` | Database schema, RLS, role bootstrap, token security, payment settings and request workflow |
 | `supabase/functions/client-dashboard/index.ts` | Private-link validation and server-side client dashboard, payment claim, and request operations |
+| `api/bars.js` | Server-only delayed OHLCV bars endpoint for allowlisted symbols/timeframes |
+| `data/bars/*.json` | Committed illustrative fallback OHLCV data; not verified market history |
 | `.github/workflows/alphaedge-smoke.yml` | Push/PR static checks and scheduled production route checks |
 
 ### Routes
@@ -41,6 +43,7 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 - `/d?id=CLIENT_ID&t=PRIVATE_TOKEN` — private client dashboard.
 - `/a-x7k2` — admin console.
 - `/terms` — terms page.
+- `/api/bars?symbol=NIFTY&tf=1d` — delayed bars JSON; supported symbols: NIFTY, BANKNIFTY, BTCUSDT, ETHUSDT; supported timeframes: 5m, 15m, 1h, 1d.
 
 The private client URL is a bearer credential. Anyone who obtains a valid link may access that client's permitted dashboard data. Keep links private and rotate a link immediately if it is exposed or lost.
 
@@ -129,6 +132,10 @@ No payment gateway, webhook, automatic payment verification, refund automation o
 
 - Dashboard figures are admin-maintained records; they are not automatically sourced or independently audited.
 - The capital curve is illustrative account data, not a live market chart.
+- `/api/bars` provides allowlisted OHLCV bars from Binance (crypto) or Yahoo Finance (indices), with a 60-second in-process cache and per-instance IP rate limiting. Every response is marked `delayed: true`; provider data is not guaranteed real-time or suitable for execution.
+- If an upstream provider is unavailable or returns invalid data, the endpoint serves committed `data/bars/*.json` sample bars with `source: "fallback"`. These fallback bars are seeded illustrative data, not historical market records. API availability and provider terms/limits may change.
+- No trade execution, custody of funds, automated investment management, verified exchange feed, or automated payout exists in this release.
+- The bars endpoint is a data API only; it does not itself add a market chart to the client dashboard.
 - No trade execution, custody of funds, automated investment management, market feed, or automated payout exists in this release.
 - The portal is an account-information and request-management interface.
 - Do not promise returns or present illustrative metrics as verified performance.
@@ -167,10 +174,12 @@ Triggers:
 
 Checks include:
 - Client JavaScript syntax.
+- Bars API JavaScript syntax.
 - Admin inline JavaScript syntax.
-- Vercel route configuration.
+- Vercel route configuration, including `/api/bars`.
+- Committed fallback data schema for all 16 symbol/timeframe combinations.
 - Client request-history feature markers.
-- Scheduled/manual HTTP 200 checks for `/d`, `/a-x7k2`, `/terms`, `/app.js`, and `/style.css`.
+- Scheduled/manual HTTP 200 checks for `/d`, `/a-x7k2`, `/terms`, `/app.js`, and `/style.css`, plus a bars JSON response-shape check.
 - Patch whitespace.
 - Guard against server-side secret references in frontend files.
 

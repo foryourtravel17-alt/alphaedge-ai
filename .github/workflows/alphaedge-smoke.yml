@@ -27,6 +27,9 @@ jobs:
       - name: Check application JavaScript syntax
         run: node --check app.js
 
+      - name: Check bars API syntax
+        run: node --check api/bars.js
+
       - name: Check admin inline JavaScript syntax
         shell: bash
         run: |
@@ -69,8 +72,42 @@ jobs:
 
       - name: Validate Vercel routes
         run: |
-          node -e "const v=require('./vercel.json'); const r=v.rewrites||[]; for (const p of ['/a-x7k2','/terms','/d']) if (!r.some(x=>x.source===p)) throw new Error('Missing rewrite: '+p)"
-          node -e "JSON.parse(require('fs').readFileSync('vercel.json','utf8'))"
+          node - <<'NODE'
+          const v = require('./vercel.json');
+          const r = v.rewrites || [];
+          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars']) {
+            if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
+          }
+          JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
+          NODE
+
+      - name: Check bars API and committed fallback JSON
+        run: node scripts/smoke-bars.js
+
+      - name: Fallback data must be distinct per timeframe
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const timeframes = ['5m', '15m', '1h', '1d'];
+          for (const symbol of ['nifty', 'banknifty', 'btcusdt', 'ethusdt']) {
+            const payload = JSON.parse(fs.readFileSync('data/bars/' + symbol + '.json', 'utf8'));
+            const signatures = [];
+            for (const tf of timeframes) {
+              const bars = payload.timeframes[tf];
+              if (!Array.isArray(bars) || bars.length < 100) {
+                throw new Error(symbol + ' ' + tf + ' has ' + (bars ? bars.length : 0) + ' bars, need 100+');
+              }
+              if (!Number.isInteger(bars[0].time) || bars[0].time > 1000000000000) {
+                throw new Error(symbol + ' ' + tf + ' timestamps must be Unix seconds');
+              }
+              signatures.push(JSON.stringify(bars.map(({ time, ...ohlcv }) => ohlcv)));
+            }
+            if (new Set(signatures).size !== timeframes.length) {
+              throw new Error(symbol + ' contains duplicate OHLCV datasets across timeframes');
+            }
+          }
+          NODE
+          node -e "const v=require('./vercel.json'); if(!v.functions||!v.functions['api/bars.js']||!v.functions['api/bars.js'].includeFiles) throw new Error('includeFiles missing')"
 
       - name: Check client request history feature
         run: |
@@ -90,6 +127,10 @@ jobs:
             echo "$path -> $code"
             test "$code" = "200"
           done
+          code=$(curl -sS -L -o /tmp/alphaedge-bars.json -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app/api/bars?symbol=NIFTY&tf=1d")
+          echo "/api/bars?symbol=NIFTY&tf=1d -> $code"
+          test "$code" = "200"
+          node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/alphaedge-bars.json','utf8')); if(x.symbol!=='NIFTY'||x.tf!=='1d'||!Array.isArray(x.bars)||!['live','fallback'].includes(x.source)||x.delayed!==true||!x.bars.length) throw new Error('Bars API response shape invalid')"
 
       - name: Check patch whitespace
         run: git diff --check
