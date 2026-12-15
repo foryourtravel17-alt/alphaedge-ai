@@ -1,0 +1,115 @@
+-- AlphaEdge AI: initial production data model
+-- Apply only to the dedicated AlphaEdge AI Supabase project.
+-- This migration is intentionally additive and does not touch existing projects.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.ae_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'client' check (role in ('admin','client')),
+  client_id text unique,
+  created_at timestamptz not null default now(),
+  constraint ae_profile_client_link check (
+    (role = 'admin' and client_id is null) or
+    (role = 'client' and client_id is not null)
+  )
+);
+
+create table if not exists public.ae_clients (
+  id text primary key,
+  name text not null,
+  phone text,
+  plan text not null default 'STARTER'
+    check (plan in ('STARTER','PRIME','ELITE','FUNDED')),
+  access boolean not null default false,
+  capital numeric(14,2) not null default 0 check (capital >= 0),
+  status text not null default 'AWAITING_PAYMENT'
+    check (status in ('AWAITING_PAYMENT','PENDING_VERIFY','ACTIVE','PAUSED')),
+  win_rate numeric(5,2) not null default 0 check (win_rate >= 0 and win_rate <= 100),
+  trades integer not null default 0 check (trades >= 0),
+  pnl_today numeric(14,2) not null default 0,
+  joined date not null default current_date,
+  ticket text unique,
+  curve jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists ae_clients_status_idx on public.ae_clients(status);
+create index if not exists ae_clients_plan_idx on public.ae_clients(plan);
+
+create or replace function public.ae_set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists ae_clients_set_updated_at on public.ae_clients;
+create trigger ae_clients_set_updated_at
+before update on public.ae_clients
+for each row execute function public.ae_set_updated_at();
+
+create or replace function public.ae_is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select exists (
+    select 1 from public.ae_profiles p
+    where p.user_id = auth.uid() and p.role = 'admin'
+  );
+$$;
+
+alter table public.ae_profiles enable row level security;
+alter table public.ae_clients enable row level security;
+
+drop policy if exists "ae_profiles_read_self_or_admin" on public.ae_profiles;
+create policy "ae_profiles_read_self_or_admin"
+on public.ae_profiles for select to authenticated
+using (user_id = auth.uid() or public.ae_is_admin());
+
+drop policy if exists "ae_profiles_admin_manage" on public.ae_profiles;
+create policy "ae_profiles_admin_manage"
+on public.ae_profiles for all to authenticated
+using (public.ae_is_admin())
+with check (public.ae_is_admin());
+
+drop policy if exists "ae_clients_read_admin_or_owner" on public.ae_clients;
+create policy "ae_clients_read_admin_or_owner"
+on public.ae_clients for select to authenticated
+using (
+  public.ae_is_admin()
+  or exists (
+    select 1 from public.ae_profiles p
+    where p.user_id = auth.uid()
+      and p.role = 'client'
+      and p.client_id = ae_clients.id
+  )
+);
+
+drop policy if exists "ae_clients_admin_insert" on public.ae_clients;
+create policy "ae_clients_admin_insert"
+on public.ae_clients for insert to authenticated
+with check (public.ae_is_admin());
+
+drop policy if exists "ae_clients_admin_update" on public.ae_clients;
+create policy "ae_clients_admin_update"
+on public.ae_clients for update to authenticated
+using (public.ae_is_admin())
+with check (public.ae_is_admin());
+
+drop policy if exists "ae_clients_admin_delete" on public.ae_clients;
+create policy "ae_clients_admin_delete"
+on public.ae_clients for delete to authenticated
+using (public.ae_is_admin());
+
+revoke all on public.ae_profiles from anon;
+revoke all on public.ae_clients from anon;
+grant select, insert, update, delete on public.ae_profiles to authenticated;
+grant select, insert, update, delete on public.ae_clients to authenticated;
