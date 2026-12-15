@@ -1,3 +1,4 @@
+// FILE: supabase/functions/client-dashboard/index.ts
 const allowedOrigins = new Set([
   "https://alphaedge-ai-chi.vercel.app",
   "http://localhost:8000",
