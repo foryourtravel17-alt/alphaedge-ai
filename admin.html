@@ -539,8 +539,17 @@ async function openAdmin() {
   await verifyAdmin();
   $('loginView').classList.add('hidden');
   $('adminView').classList.remove('hidden');
-  await loadPaymentSettings();
-  await loadClients();
+
+  // Keep a valid admin session if a non-auth panel request temporarily fails.
+  const results = await Promise.allSettled([loadPaymentSettings(), loadClients()]);
+  const failures = results
+    .filter(result => result.status === 'rejected')
+    .map(result => result.reason && result.reason.message ? result.reason.message : 'A panel section could not load.');
+
+  if (failures.length) {
+    $('sourceLabel').textContent = 'Admin session active. ' + failures.join(' ');
+    toast('Admin signed in; one or more sections need attention.');
+  }
 }
 
 $('loginForm').addEventListener('submit', async event => {
