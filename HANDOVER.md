@@ -95,7 +95,7 @@ Never share the Supabase Auth password in chat, GitHub, screenshots or this docu
 - Authenticated table readers do not have SELECT permission on the hash column.
 - The client browser sends the supplied ID/token to the Edge Function.
 - The Edge Function hashes the token and performs a server-side lookup using the Supabase secret key. The secret key is read from Supabase Edge Function environment variables and is never placed in browser code or GitHub.
-- The Edge Function is named `client-dashboard`, currently deployed as version 4, with platform JWT verification disabled because it performs its own private-link validation.
+- The Edge Function is named `client-dashboard`, currently deployed as version 7, with platform JWT verification disabled because it performs its own private-link validation.
 - Its CORS allowlist currently includes the production Vercel origin and localhost development origins. If a custom domain is added, update this allowlist before testing the client portal on that domain.
 
 The Supabase publishable key in the frontend is designed for public client use; it is not a secret. The secret/service-role key and database password must never be put in HTML, JavaScript, GitHub, or Vercel public files.
@@ -234,7 +234,7 @@ The following implementation work was added after the original handover:
 
 - All dashboard currency formatting uses INR (₹) and the `en-IN` locale. Admin capital and P&L labels are rupee-denominated.
 - `supabase/migrations/0002_payment_settings.sql` creates `ae_settings`, adds payment claim columns to `ae_clients`, and enables admin-only settings access.
-- `supabase/migrations/0003_payment_assets_storage.sql` creates the public-read `payment-assets` bucket with admin-only insert, update and delete policies.
+- `supabase/migrations/0003_payment_assets_storage and 0004_optimize_payment_settings_policy.sql` creates the public-read `payment-assets` bucket with admin-only insert, update and delete policies.
 - Client dashboard Edge Function `client-dashboard` is now version 7. It returns payment settings and the client's payment claim fields, never the token hash. It also accepts a token-verified `submit_payment` action that stores UTR/transaction references on the server.
 - Client payment gate supports the disabled-payment support message, UPI QR/UPI intent, USDT TRC-20 display, local receipt persistence and server-side claim persistence.
 - Admin panel now includes payment settings, QR upload, payment verification and a 30-point capital curve editor.
