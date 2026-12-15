@@ -10,8 +10,8 @@ AlphaEdge AI is a mobile-first client dashboard and admin console built with pla
 - `style.css`: responsive dark trading-terminal interface.
 - `supabase/migrations/`: database schema, role policies, token hashes, and seed records.
 - `supabase/functions/client-dashboard/index.ts`: server-side client token validation, dashboard lookup, payment claim submission, and withdrawal/capital request submission. The Supabase secret key is read only inside the Edge Function runtime.
-- `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status.
-- `.github/workflows/alphaedge-smoke.yml`: runs static smoke checks on pushes and pull requests.
+- `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status, and clients can view their own request history through their private link.
+- `.github/workflows/alphaedge-smoke.yml`: runs static smoke checks on pushes and pull requests, plus a daily scheduled production route check.
 - `vercel.json`: clean routes and no-store headers for live dashboard assets.
 - `data/clients.json`: intentionally empty. Do not add real client data or access tokens to this public repository.
 
