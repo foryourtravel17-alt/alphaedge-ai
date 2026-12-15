@@ -79,6 +79,48 @@ Deno.serve(async (req: Request) => {
 
   try {
     const tokenHash = await sha256Hex(token);
+
+    if (payload.action === "submit_payment") {
+      const method = typeof payload.method === "string" ? payload.method.trim().toUpperCase() : "";
+      const reference = typeof payload.ref === "string" ? payload.ref.trim() : "";
+      if (!["UPI", "USDT"].includes(method) || reference.length < 3 || reference.length > 180) {
+        return json(400, { error: "invalid_payment_reference" }, origin);
+      }
+
+      const updateQuery = new URLSearchParams({
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
+        select: "id",
+      });
+      const updateResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + updateQuery.toString(),
+        {
+          method: "PATCH",
+          headers: {
+            apikey: secretKey,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify({
+            payment_method: method,
+            payment_ref: reference,
+            payment_claimed_at: new Date().toISOString(),
+          }),
+          cache: "no-store",
+        },
+      );
+      if (!updateResponse.ok) {
+        const diagnostic = await updateResponse.text();
+        console.error("Payment claim update failed:", updateResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "payment_submission_unavailable" }, origin);
+      }
+      const updatedRows = await updateResponse.json();
+      if (!Array.isArray(updatedRows) || updatedRows.length !== 1) {
+        return json(401, { error: "invalid_link" }, origin);
+      }
+      return json(200, { submitted: true }, origin);
+    }
+
     const query = new URLSearchParams({
       select: "id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,payment_method,payment_ref,payment_claimed_at",
       id: "eq." + id,
