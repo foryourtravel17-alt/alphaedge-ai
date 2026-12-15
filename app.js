@@ -66,6 +66,10 @@ function whatsappUrl(message) {
 }
 
 function supportButton(message, label = 'WHATSAPP SUPPORT') {
+  const number = String(SUPPORT_WHATSAPP || '').replace(/\\D/g, '');
+  if (!number) {
+    return '<div class="notice">Support contact is not configured yet. Please use the contact details shared directly by AlphaEdge.</div>';
+  }
   return '<a class="primary-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="' +
     esc(whatsappUrl(message)) + '">' + esc(label) + '</a>';
 }
