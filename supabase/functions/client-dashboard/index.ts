@@ -1,5 +1,3 @@
-import { createClient } from "npm:@supabase/supabase-js@2.118.0";
-
 const allowedOrigins = new Set([
   "https://alphaedge-ai-chi.vercel.app",
   "http://localhost:8000",
@@ -10,7 +8,7 @@ const corsHeaders = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin)
     ? origin
     : "https://alphaedge-ai-chi.vercel.app",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
@@ -27,10 +25,12 @@ function json(status: number, body: unknown, origin: string | null) {
 }
 
 async function sha256Hex(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
   return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 }
 
@@ -59,10 +59,11 @@ Deno.serve(async (req: Request) => {
     return json(401, { error: "invalid_link" }, origin);
   }
 
-  const url = Deno.env.get("SUPABASE_URL");
+  const projectUrl = Deno.env.get("SUPABASE_URL");
   const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
   const legacySecret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   let secretKey = legacySecret || "";
+
   if (secretKeysRaw) {
     try {
       const keys = JSON.parse(secretKeysRaw);
@@ -71,30 +72,42 @@ Deno.serve(async (req: Request) => {
       return json(500, { error: "server_configuration_error" }, origin);
     }
   }
-  if (!url || !secretKey) {
+  if (!projectUrl || !secretKey) {
     return json(500, { error: "server_configuration_error" }, origin);
   }
 
   try {
-    const admin = createClient(url, secretKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
     const tokenHash = await sha256Hex(token);
-    const { data, error } = await admin
-      .from("ae_clients")
-      .select("id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at")
-      .eq("id", id)
-      .eq("access_token_hash", tokenHash)
-      .maybeSingle();
+    const query = new URLSearchParams({
+      select: "id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at",
+      id: "eq." + id,
+      access_token_hash: "eq." + tokenHash,
+      limit: "1",
+    });
+    const response = await fetch(
+      projectUrl + "/rest/v1/ae_clients?" + query.toString(),
+      {
+        method: "GET",
+        headers: {
+          // New Supabase secret keys belong in apikey only, never Authorization.
+          apikey: secretKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      },
+    );
 
-    if (error) {
-      console.error("Client lookup failed:", error.message);
+    if (!response.ok) {
+      const diagnostic = await response.text();
+      console.error("Client lookup failed:", response.status, diagnostic.slice(0, 300));
       return json(503, { error: "dashboard_unavailable" }, origin);
     }
-    if (!data) {
-      return json(401, { error: "invalid_link" }, origin);
-    }
-    return json(200, { client: data }, origin);
+
+    const rows = await response.json();
+    const client = Array.isArray(rows) ? rows[0] : null;
+    if (!client) return json(401, { error: "invalid_link" }, origin);
+
+    return json(200, { client }, origin);
   } catch (error) {
     console.error("Client dashboard error:", error);
     return json(500, { error: "dashboard_unavailable" }, origin);
