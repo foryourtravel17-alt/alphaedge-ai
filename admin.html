@@ -241,6 +241,61 @@ async function loadClients() {
   else resetForm();
 }
 
+function renderClientRequests() {
+  const rows = clientRequests.map(request => {
+    const client = clients.find(item => item.id === request.client_id);
+    const clientName = client ? client.name : request.client_id;
+    const submitted = request.created_at ? new Date(request.created_at).toLocaleString('en-IN') : '—';
+    const status = String(request.status || 'PENDING').toUpperCase();
+    const options = ['PENDING','APPROVED','REJECTED','COMPLETED']
+      .map(value => '<option value="' + value + '" ' + (status === value ? 'selected' : '') + '>' + value + '</option>')
+      .join('');
+    const amount = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(request.amount) || 0);
+    return '<tr><td><strong>' + esc(clientName) + '</strong><br><span class="muted small">' + esc(request.client_id) +
+      '</span><br><span class="tag">' + esc(request.request_type) + '</span></td><td><strong>' + amount +
+      '</strong></td><td class="small">' + esc(submitted) + '</td><td><select id="requestStatus-' +
+      esc(request.id) + '" aria-label="Request status">' + options + '</select><button class="secondary-btn" type="button" data-save-request="' +
+      esc(request.id) + '" style="margin-top:6px">UPDATE</button></td></tr>';
+  }).join('');
+  $('clientRequestRows').innerHTML = rows || '<tr><td colspan="4" class="empty-state">No client requests yet.</td></tr>';
+  $('requestCount').textContent = clientRequests.length + ' REQUESTS';
+  document.querySelectorAll('[data-save-request]').forEach(button => {
+    button.addEventListener('click', () => updateClientRequest(button.dataset.saveRequest));
+  });
+}
+
+async function loadClientRequests() {
+  const { data, error } = await sb.from('ae_client_requests')
+    .select('id,client_id,request_type,amount,status,admin_note,created_at,updated_at')
+    .order('created_at', { ascending: false }).limit(100);
+  if (error) throw new Error(error.message || 'Could not load client requests.');
+  clientRequests = data || [];
+  renderClientRequests();
+}
+
+async function updateClientRequest(requestId) {
+  if (busy) return;
+  const statusSelect = $('requestStatus-' + requestId);
+  if (!statusSelect) return;
+  setBusy(true);
+  try {
+    await verifyAdmin();
+    const { error } = await sb.from('ae_client_requests')
+      .update({ status: statusSelect.value, updated_at: new Date().toISOString() })
+      .eq('id', requestId);
+    if (error) throw error;
+    await loadClientRequests();
+    $('requestPanelMessage').textContent = 'Request status updated.';
+    $('requestPanelMessage').className = 'helper success-text';
+    toast('Client request updated.');
+  } catch (error) {
+    $('requestPanelMessage').textContent = error.message || 'Could not update request.';
+    $('requestPanelMessage').className = 'helper negative';
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function loadPaymentSettings() {
   const { data, error } = await sb.from('ae_settings')
     .select('id,payments_enabled,upi_id,upi_name,qr_image_url,usdt_address,usdt_network,price_starter,price_prime,price_elite,price_capital,updated_at')
@@ -580,7 +635,7 @@ async function openAdmin() {
   $('adminView').classList.remove('hidden');
 
   // Keep a valid admin session if a non-auth panel request temporarily fails.
-  const results = await Promise.allSettled([loadPaymentSettings(), loadClients()]);
+  const results = await Promise.allSettled([loadPaymentSettings(), loadClients(), loadClientRequests()]);
   const failures = results
     .filter(result => result.status === 'rejected')
     .map(result => result.reason && result.reason.message ? result.reason.message : 'A panel section could not load.');
@@ -625,7 +680,7 @@ $('copyBtn').addEventListener('click', rotateClientLink);
 $('refreshBtn').addEventListener('click', async () => {
   if (busy) return;
   setBusy(true);
-  try { await verifyAdmin(); await loadClients(); toast('Database refreshed.'); }
+  try { await verifyAdmin(); await Promise.all([loadClients(), loadClientRequests()]); toast('Database refreshed.'); }
   catch (error) { toast(error.message || 'Refresh failed.'); }
   finally { setBusy(false); }
 });
