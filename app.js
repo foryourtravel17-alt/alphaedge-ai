@@ -5,11 +5,16 @@
 const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
 const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard';
+const SUPPORT_WHATSAPP = ''; // CHANGE: Set the AlphaEdge support number with country code, digits only.
+const USDT_INR_RATE = 83;
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 const clientId = params.get('id') || '';
 const token = params.get('t') || '';
 let chart = null;
+let paymentSettings = null;
+let selectedPaymentTab = 'UPI';
+let activityTimer = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -34,6 +39,10 @@ function stopChart() {
     chart.destroy();
     chart = null;
   }
+  if (activityTimer) {
+    window.clearInterval(activityTimer);
+    activityTimer = null;
+  }
 }
 
 function showMessage(title, body, icon = '!') {
@@ -44,32 +53,208 @@ function showMessage(title, body, icon = '!') {
     '<p class="muted">' + esc(body) + '</p></section>';
 }
 
-function renderPending(client) {
+function localPayment(client) {
+  try {
+    const raw = localStorage.getItem('ae_pay_' + client.id);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function whatsappUrl(message) {
+  const text = encodeURIComponent(message);
+  const number = String(SUPPORT_WHATSAPP || '').replace(/\D/g, '');
+  return number
+    ? 'https://wa.me/' + number + '?text=' + text
+    : 'https://wa.me/?text=' + text;
+}
+
+function supportButton(message, label = 'WHATSAPP SUPPORT') {
+  return '<a class="primary-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="' +
+    esc(whatsappUrl(message)) + '">' + esc(label) + '</a>';
+}
+
+function ticketLine(client) {
+  return '<div class="info-row"><span class="muted">Support ticket</span><strong class="mono">' +
+    esc(client.ticket || 'Not assigned') + '</strong></div>';
+}
+
+function renderPaused(client) {
   stopChart();
+  const message = 'Hello AlphaEdge support. My account is paused. ID: ' + client.id + ' | Ticket: ' + (client.ticket || 'N/A');
   app.innerHTML =
-    '<section class="panel locked-screen">' +
-      '<div class="lock-icon">⌑</div>' +
-      '<div class="eyebrow">ALPHAEDGE ACCESS CONTROL</div>' +
-      '<h1 class="client-name">Access pending</h1>' +
-      '<p class="muted">Hi ' + esc(client.name) +
-      ', your dashboard is locked while your subscription is verified.</p>' +
-      '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' +
-      esc(client.id) + '</strong></div>' +
-      '<div class="info-row"><span class="muted">Current status</span><strong>' +
-      esc(String(client.status).replaceAll('_', ' ')) + '</strong></div>' +
-      '<div class="info-row"><span class="muted">Plan</span><strong>' +
-      esc(client.plan) + '</strong></div></section>' +
-    '<div class="notice"><strong>Next step:</strong> Contact AlphaEdge support after your subscription has been verified.</div>';
+    '<section class="panel locked-screen"><div class="lock-icon">!</div>' +
+    '<div class="eyebrow">ALPHAEDGE ACCESS CONTROL</div><h1 class="client-name">Account paused</h1>' +
+    '<p class="muted">Hi ' + esc(client.name) + ', access to your illustrative dashboard is currently paused. Contact support for assistance.</p>' +
+    '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+    ticketLine(client) + '</section><div class="notice">All dashboard figures are illustrative and not broker-verified.</div>' +
+    supportButton(message);
+}
+
+function renderContactPayment(client) {
+  stopChart();
+  const message = 'Hello AlphaEdge support. Please share the current payment details. ID: ' + client.id + ' | Ticket: ' + (client.ticket || 'N/A');
+  app.innerHTML =
+    '<section class="panel locked-screen"><div class="lock-icon">₹</div>' +
+    '<div class="eyebrow">ALPHAEDGE SUBSCRIPTION</div><h1 class="client-name">Payment details are being updated</h1>' +
+    '<p class="muted">Payment details are being updated. Contact support to complete payment.</p>' +
+    '<div class="info-row"><span class="muted">Client</span><strong>' + esc(client.name) + '</strong></div>' +
+    '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+    ticketLine(client) + '</section>' +
+    '<div class="notice">Do not transfer funds until the current payment details are confirmed by AlphaEdge support.</div>' +
+    supportButton(message);
+}
+
+function renderVerification(client, payment, amount) {
+  stopChart();
+  const ref = payment.ref || payment.payment_ref || '';
+  const method = payment.method || payment.payment_method || 'PAYMENT';
+  const ticket = client.ticket || 'N/A';
+  const message = 'Payment ' + money(amount) + ' | ID: ' + client.id + ' | Ref: ' + ref + ' | Ticket: ' + ticket + ' — screenshot attached.';
+  app.innerHTML =
+    '<section class="panel locked-screen"><div class="lock-icon">✓</div>' +
+    '<div class="eyebrow">PAYMENT CLAIM RECEIVED</div><h1 class="client-name">Verification pending</h1>' +
+    '<p class="muted">Your payment reference has been saved on this device. AlphaEdge support must verify it before account access is activated.</p>' +
+    '<div class="info-row"><span class="muted">Client</span><strong>' + esc(client.name) + '</strong></div>' +
+    '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+    '<div class="info-row"><span class="muted">Payment method</span><strong>' + esc(method) + '</strong></div>' +
+    '<div class="info-row"><span class="muted">Amount</span><strong>' + money(amount) + '</strong></div>' +
+    '<div class="info-row"><span class="muted">UTR / transaction reference</span><strong class="mono">' + esc(ref) + '</strong></div>' +
+    ticketLine(client) + '</section>' +
+    '<div class="notice">Keep your payment screenshot ready. This screen is a submission receipt, not payment confirmation.</div>' +
+    supportButton(message, 'SEND DETAILS TO SUPPORT');
+}
+
+function renderPayment(client, settings, amount = Number(settings.price_starter) || 999, purpose = 'STARTER') {
+  stopChart();
+  const usdtAmount = (amount / USDT_INR_RATE).toFixed(2);
+  const upiId = String(settings.upi_id || '');
+  const upiName = String(settings.upi_name || 'AlphaEdge AI');
+  const upiParams = new URLSearchParams({
+    pa: upiId,
+    pn: upiName,
+    am: Number(amount).toFixed(2),
+    cu: 'INR',
+    tn: client.id
+  });
+  const upiUri = 'upi://pay?' + upiParams.toString();
+  const qrUrl = settings.qr_image_url
+    ? settings.qr_image_url
+    : 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=' + encodeURIComponent(upiUri);
+  const tabLabel = '<div class="form-actions"><button type="button" class="secondary-btn" id="upiTab">UPI · ' +
+    money(amount) + '</button><button type="button" class="secondary-btn" id="usdtTab">USDT · ' +
+    usdtAmount + '</button></div>';
+
+  app.innerHTML =
+    '<section class="panel"><div class="eyebrow">ALPHAEDGE SECURE PAYMENT</div>' +
+    '<h1 class="client-name">' + esc(purpose) + ' ACCESS · ' + money(amount) + '</h1>' +
+    '<p class="muted">Payment details for your account. Confirm the recipient and amount before transferring.</p>' +
+    '<div class="info-row"><span class="muted">Client</span><strong>' + esc(client.name) + '</strong></div>' +
+    '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+    ticketLine(client) + '</section>' +
+    '<section class="panel"><div class="panel-head"><strong>SELECT PAYMENT METHOD</strong><span class="tag">INR / USDT</span></div>' +
+    tabLabel +
+    '<div id="upiPanel"><div style="display:flex;justify-content:center;padding:12px"><img src="' + esc(qrUrl) +
+    '" alt="UPI payment QR code" width="240" height="240" style="width:min(240px,100%);height:auto;object-fit:contain;background:#fff;padding:10px;border-radius:12px"></div>' +
+    '<div class="field"><label>UPI ID</label><div class="form-actions"><input id="upiCopyValue" readonly value="' + esc(upiId) + '">' +
+    '<button type="button" class="secondary-btn" id="copyUpiBtn">COPY UPI ID</button></div></div>' +
+    '<a class="primary-btn" style="display:inline-flex;text-decoration:none;justify-content:center" href="' + esc(upiUri) + '">OPEN UPI APP</a></div>' +
+    '<div id="usdtPanel" class="hidden"><div class="notice" style="border-color:rgba(251,191,36,.45);color:#fbbf24">TRC-20 network only. Do not send USDT through any other network.</div>' +
+    '<p class="muted small">Send exactly <strong>' + usdtAmount + ' USDT</strong>.</p>' +
+    '<div class="field"><label>USDT ADDRESS</label><div class="mono" style="overflow-wrap:anywhere;padding:12px;background:#0a0d12;border:1px solid #1c2431;border-radius:10px">' +
+    esc(settings.usdt_address || 'USDT address not configured') + '</div></div>' +
+    '<div class="field"><label>NETWORK</label><strong>' + esc(settings.usdt_network || 'TRC-20') + '</strong></div></div>' +
+    '<div class="divider"></div><form id="paymentClaimForm"><div class="field"><label for="paymentReference">UTR / transaction hash</label>' +
+    '<input id="paymentReference" maxlength="180" required placeholder="Enter UTR or transaction hash"></div>' +
+    '<button class="primary-btn" type="submit">PAYMENT SUBMITTED</button></form>' +
+    '<p class="helper muted">Payment submission is illustrative until verified by AlphaEdge support. Displayed account figures are not broker-verified.</p></section>';
+
+  const upiPanel = document.getElementById('upiPanel');
+  const usdtPanel = document.getElementById('usdtPanel');
+  document.getElementById('upiTab').addEventListener('click', () => {
+    upiPanel.classList.remove('hidden');
+    usdtPanel.classList.add('hidden');
+    selectedPaymentTab = 'UPI';
+  });
+  document.getElementById('usdtTab').addEventListener('click', () => {
+    upiPanel.classList.add('hidden');
+    usdtPanel.classList.remove('hidden');
+    selectedPaymentTab = 'USDT';
+  });
+  document.getElementById('copyUpiBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(upiId);
+      document.getElementById('copyUpiBtn').textContent = 'COPIED';
+    } catch (_) {
+      window.prompt('Copy UPI ID:', upiId);
+    }
+  });
+  document.getElementById('paymentClaimForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const ref = document.getElementById('paymentReference').value.trim();
+    if (!ref) return;
+    const payment = {
+      method: selectedPaymentTab,
+      ref,
+      at: new Date().toISOString(),
+      amount: Number(amount),
+      purpose
+    };
+    try {
+      localStorage.setItem('ae_pay_' + client.id, JSON.stringify(payment));
+    } catch (error) {
+      console.error('Could not save payment claim locally:', error);
+      showMessage('Could not save payment reference', 'Please allow browser storage and submit the reference again.', '!');
+      return;
+    }
+    renderVerification(client, payment, amount);
+  });
+}
+
+function renderPending(client, settings) {
+  const local = localPayment(client);
+  const serverPayment = client.payment_ref ? {
+    method: client.payment_method || 'PAYMENT',
+    ref: client.payment_ref,
+    at: client.payment_claimed_at || '',
+    amount: Number(settings.price_starter) || 999
+  } : null;
+  const payment = local || serverPayment;
+  if (payment && (payment.ref || payment.payment_ref)) {
+    renderVerification(client, payment, Number(payment.amount) || Number(settings.price_starter) || 999);
+    return;
+  }
+  if (client.status === 'PAUSED') {
+    renderPaused(client);
+    return;
+  }
+  if (client.status === 'AWAITING_PAYMENT') {
+    if (settings.payments_enabled !== true) {
+      renderContactPayment(client);
+      return;
+    }
+    renderPayment(client, settings);
+    return;
+  }
+  stopChart();
+  const message = 'Hello AlphaEdge support. Please check my subscription status. ID: ' + client.id + ' | Ticket: ' + (client.ticket || 'N/A');
+  app.innerHTML =
+    '<section class="panel locked-screen"><div class="lock-icon">⌑</div>' +
+    '<div class="eyebrow">ALPHAEDGE ACCESS CONTROL</div><h1 class="client-name">Verification pending</h1>' +
+    '<p class="muted">Hi ' + esc(client.name) + ', your account is awaiting review by AlphaEdge support.</p>' +
+    '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+    ticketLine(client) + '</section>' + supportButton(message);
 }
 
 function renderCurve(values) {
   const points = Array.isArray(values) ? values.map(Number).filter(Number.isFinite) : [];
   if (points.length < 2 || !window.Chart) {
     return '<section class="panel"><div class="eyebrow">PERFORMANCE OVERVIEW</div>' +
-      '<strong>Capital curve</strong><p class="muted small">No verified performance history has been added to this account yet.</p></section>';
+      '<strong>Capital curve</strong><p class="muted small">No illustrative curve data has been added to this account yet.</p></section>';
   }
   return '<section class="panel"><div class="panel-head"><div><div class="eyebrow">PERFORMANCE OVERVIEW</div>' +
-    '<strong>Capital curve</strong></div><span class="chart-legend">SAVED DATA</span></div>' +
+    '<strong>Capital curve</strong></div><span class="chart-legend">ILLUSTRATIVE DATA</span></div>' +
     '<div class="chart-wrap"><canvas id="capitalChart"></canvas></div></section>';
 }
 
@@ -119,7 +304,7 @@ function renderDashboard(client) {
   const active = client.status === 'ACTIVE' && client.access === true;
   const pnl = Number(client.pnl_today) || 0;
   const updated = client.updated_at
-    ? new Date(client.updated_at).toLocaleString()
+    ? new Date(client.updated_at).toLocaleString('en-IN')
     : 'Not available';
 
   app.innerHTML =
@@ -132,7 +317,7 @@ function renderDashboard(client) {
       '<div class="divider"></div>' +
       '<div class="hero-row"><div><div class="metric-label">Today\'s P&amp;L</div>' +
       '<div class="metric-value ' + (pnl >= 0 ? 'positive' : 'negative') + '">' + money(pnl) + '</div>' +
-      '<div class="metric-foot small">Admin-entered / broker feed pending</div></div>' +
+      '<div class="metric-foot small">Illustrative / not broker-verified</div></div>' +
       '<div style="text-align:right"><div class="metric-label">Account capital</div>' +
       '<div class="metric-value">' + money(client.capital) + '</div>' +
       '<div class="metric-foot small">' + esc(client.plan) + ' PLAN</div></div></div>' +
@@ -150,9 +335,9 @@ function renderDashboard(client) {
       '<div class="info-row"><span class="muted">Joined</span><strong>' + esc(client.joined || '—') + '</strong></div>' +
       '<div class="info-row"><span class="muted">Last updated</span><strong>' + esc(updated) + '</strong></div>' +
     '</section>' +
-    '<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">ACCOUNT STATUS</span></div>' +
-      '<p class="muted small">No broker or trading activity feed is connected. Account metrics shown here are those saved by AlphaEdge support.</p></section>' +
-    '<div class="notice"><strong>Important:</strong> AlphaEdge AI currently displays account data entered by the administrator. It does not execute trades, hold funds, verify payments automatically, or show broker-verified returns.</div>';
+    '<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">ILLUSTRATIVE</span></div>' +
+      '<p class="muted small">No broker or trading activity feed is connected. Account metrics shown here are administrator-entered and not broker-verified.</p></section>' +
+    '<div class="notice"><strong>Important:</strong> AlphaEdge AI displays illustrative account data entered by the administrator. It does not execute trades, hold funds, verify payments automatically, or show broker-verified returns.</div>';
 
   drawCurve(client.curve);
 }
@@ -176,7 +361,7 @@ async function loadClient() {
 
     let payload = {};
     try { payload = await response.json(); } catch (_) {}
-    if (!response.ok || !payload.client) {
+    if (!response.ok || !payload.client || !payload.settings) {
       if (response.status === 401) {
         showMessage('Invalid or expired client link', 'Ask AlphaEdge support to issue a fresh secure access link.', '×');
       } else {
@@ -186,8 +371,9 @@ async function loadClient() {
     }
 
     const client = payload.client;
+    paymentSettings = payload.settings;
     if (client.access !== true || client.status !== 'ACTIVE') {
-      renderPending(client);
+      renderPending(client, paymentSettings);
       return;
     }
     renderDashboard(client);
