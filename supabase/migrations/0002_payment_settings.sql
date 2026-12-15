@@ -23,11 +23,11 @@ create policy "ae_settings admin all" on public.ae_settings
   for all to authenticated
   using (exists (
     select 1 from public.ae_profiles p
-    where p.user_id = auth.uid() and p.role = 'admin'
+    where p.user_id = (select auth.uid()) and p.role = 'admin'
   ))
   with check (exists (
     select 1 from public.ae_profiles p
-    where p.user_id = auth.uid() and p.role = 'admin'
+    where p.user_id = (select auth.uid()) and p.role = 'admin'
   ));
 
 alter table public.ae_clients add column if not exists payment_method text;
