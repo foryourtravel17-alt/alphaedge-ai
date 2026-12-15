@@ -115,7 +115,7 @@ function renderVerification(client, payment, amount) {
   app.innerHTML =
     '<section class="panel locked-screen"><div class="lock-icon">✓</div>' +
     '<div class="eyebrow">PAYMENT CLAIM RECEIVED</div><h1 class="client-name">Verification pending</h1>' +
-    '<p class="muted">Your payment reference has been saved on this device. AlphaEdge support must verify it before account access is activated.</p>' +
+    '<p class="muted">' + (payment.serverSaved === false ? 'Your reference is saved on this device, but the server could not receive it. Contact support and share the reference.' : 'Your payment reference has been submitted for review. AlphaEdge support must verify it before account access is activated.') + '</p>' +
     '<div class="info-row"><span class="muted">Client</span><strong>' + esc(client.name) + '</strong></div>' +
     '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
     '<div class="info-row"><span class="muted">Payment method</span><strong>' + esc(method) + '</strong></div>' +
@@ -207,6 +207,29 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
       console.error('Could not save payment claim locally:', error);
       showMessage('Could not save payment reference', 'Please allow browser storage and submit the reference again.', '!');
       return;
+    }
+    try {
+      const submitResponse = await fetch(FUNCTION_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_KEY,
+        },
+        cache: 'no-store',
+        body: JSON.stringify({
+          id: client.id,
+          token,
+          action: 'submit_payment',
+          method: payment.method,
+          ref: payment.ref
+        })
+      });
+      payment.serverSaved = submitResponse.ok;
+      localStorage.setItem('ae_pay_' + client.id, JSON.stringify(payment));
+    } catch (error) {
+      console.error('Payment claim server submission failed:', error);
+      payment.serverSaved = false;
+      localStorage.setItem('ae_pay_' + client.id, JSON.stringify(payment));
     }
     renderVerification(client, payment, amount);
   });
