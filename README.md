@@ -39,3 +39,6 @@ Dashboard values are administrative records until a broker integration is config
 - Do not commit real client personal data or private access tokens.
 - Enable and maintain RLS on every exposed table.
 - Admin actions require a verified Supabase Auth session and the database admin role.
+
+## Project handover
+See [`HANDOVER.md`](./HANDOVER.md) for the complete setup history, architecture, deployment process, admin/client operating workflow, security notes, demo-data status, and remaining acceptance tests.
