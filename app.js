@@ -14,7 +14,6 @@ const token = params.get('t') || '';
 let chart = null;
 let paymentSettings = null;
 let selectedPaymentTab = 'UPI';
-let activityTimer = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -38,10 +37,6 @@ function stopChart() {
   if (chart) {
     chart.destroy();
     chart = null;
-  }
-  if (activityTimer) {
-    window.clearInterval(activityTimer);
-    activityTimer = null;
   }
 }
 
@@ -323,71 +318,16 @@ function drawCurve(values) {
   });
 }
 
-function renderActivityLog() {
-  const entries = [
-    'Heartbeat received',
-    'Account monitoring refreshed',
-    'Performance display refreshed'
-  ];
-  return '<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">ILLUSTRATIVE</span></div>' +
-    '<p class="helper muted">Illustrative interface events only. No broker or exchange activity feed is connected.</p>' +
-    '<ul id="activityList" style="list-style:none;padding:0;margin:10px 0 0"></ul></section>';
-}
-
-function startActivityLog() {
-  const labels = [
-    'Heartbeat received',
-    'Account monitoring refreshed',
-    'Performance display refreshed'
-  ];
-  const list = document.getElementById('activityList');
-  if (!list) return;
-  const addLine = () => {
-    const item = document.createElement('li');
-    item.className = 'info-row small';
-    const time = new Date().toLocaleTimeString('en-IN');
-    item.textContent = time + ' · ' + labels[Math.floor(Math.random() * labels.length)] + ' · illustrative';
-    list.prepend(item);
-    while (list.children.length > 5) list.removeChild(list.lastElementChild);
-  };
-  addLine();
-  addLine();
-  addLine();
-  activityTimer = window.setInterval(addLine, 3200);
-}
-
-function renderAccountActions(client) {
-  const active = client.status === 'ACTIVE' && client.access === true;
-  const withdrawalMessage = 'Hello AlphaEdge support. I would like to request a withdrawal review. ID: ' +
-    client.id + ' | Ticket: ' + (client.ticket || 'N/A') + '. Please share the applicable process.';
-  const withdrawal = active
-    ? supportButton(withdrawalMessage, 'REQUEST WITHDRAWAL')
-    : '<button class="secondary-btn" type="button" disabled>Locked until day 8</button>';
-  return '<section class="panel"><div class="panel-head"><strong>WITHDRAWAL REQUEST</strong><span class="tag">ILLUSTRATIVE</span></div>' +
-    '<p class="muted small">Withdrawal requests are handled by support. This dashboard does not hold or transfer client funds.</p>' +
-    withdrawal + '</section>' +
-    '<section class="panel"><div class="panel-head"><strong>CAPITAL REQUEST</strong><span class="tag">PAYMENT FLOW</span></div>' +
-    '<p class="muted small">Choose a request amount. Any transfer must be independently confirmed by the recipient.</p>' +
-    '<div class="form-actions">' +
-    '<button class="secondary-btn" type="button" data-capital-request="2500">₹2,500</button>' +
-    '<button class="secondary-btn" type="button" data-capital-request="4500">₹4,500</button>' +
-    '<button class="secondary-btn" type="button" data-capital-request="7500">₹7,500</button>' +
-    '</div></section>';
-}
-
 function renderDashboard(client) {
   stopChart();
-  const active = client.status === 'ACTIVE' && client.access === true;
   const pnl = Number(client.pnl_today) || 0;
-  const updated = client.updated_at
-    ? new Date(client.updated_at).toLocaleString('en-IN')
-    : 'Not available';
 
+  // Client-facing view: show only high-level account performance.
+  // Internal identifiers, contact details, and admin workflows stay private.
   app.innerHTML =
     '<section class="panel">' +
       '<div class="hero-row"><div><div class="eyebrow">WELCOME BACK</div>' +
-      '<h1 class="client-name">' + esc(client.name) + '</h1>' +
-      '<div class="muted small mono">' + esc(client.id) + ' · ' + esc(client.ticket) + '</div></div>' +
+      '<h1 class="client-name">' + esc(client.name) + '</h1></div>' +
       '<span class="' + statusClass(client.status) + '">' +
       esc(String(client.status).replaceAll('_', ' ')) + '</span></div>' +
       '<div class="divider"></div>' +
@@ -401,28 +341,11 @@ function renderDashboard(client) {
     '<section class="stats-grid">' +
       '<div class="stat-card"><div class="stat-label">Win rate</div><div class="stat-value">' + number(client.win_rate) + '%</div></div>' +
       '<div class="stat-card"><div class="stat-label">Total trades</div><div class="stat-value">' + number(client.trades) + '</div></div>' +
-      '<div class="stat-card"><div class="stat-label">Plan</div><div class="stat-value">' + esc(client.plan) + '</div></div>' +
-      '<div class="stat-card"><div class="stat-label">Access</div><div class="stat-value ' + (active ? 'positive' : 'negative') + '">' + (active ? 'ENABLED' : 'LOCKED') + '</div></div>' +
     '</section>' +
     renderCurve(client.curve) +
-    '<section class="panel"><div class="eyebrow">ACCOUNT DETAILS</div>' +
-      '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
-      '<div class="info-row"><span class="muted">Registered phone</span><strong>' + esc(client.phone || 'Not provided') + '</strong></div>' +
-      '<div class="info-row"><span class="muted">Joined</span><strong>' + esc(client.joined || '—') + '</strong></div>' +
-      '<div class="info-row"><span class="muted">Last updated</span><strong>' + esc(updated) + '</strong></div>' +
-    '</section>' +
-    renderAccountActions(client) +
-    renderActivityLog() +
     '<div class="notice"><strong>Important:</strong> AlphaEdge AI displays illustrative account data entered by the administrator. It does not execute trades, hold funds, verify payments automatically, or show broker-verified returns.</div>';
 
   drawCurve(client.curve);
-  startActivityLog();
-  document.querySelectorAll('[data-capital-request]').forEach(button => {
-    button.addEventListener('click', () => {
-      const amount = Number(button.dataset.capitalRequest);
-      renderPayment(client, paymentSettings, amount, 'CAPITAL REQUEST');
-    });
-  });
 }
 
 async function loadClient() {
