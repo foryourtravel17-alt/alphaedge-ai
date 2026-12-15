@@ -6,10 +6,12 @@ AlphaEdge AI is a mobile-first client dashboard and admin console built with pla
 ## Production components
 
 - `index.html` + `app.js`: client dashboard UI. It verifies private access links through the `client-dashboard` Supabase Edge Function.
-- `admin.html`: Supabase Auth admin sign-in and client-management console.
+- `admin.html`: Supabase Auth admin sign-in, client management, payment settings and client request review console.
 - `style.css`: responsive dark trading-terminal interface.
 - `supabase/migrations/`: database schema, role policies, token hashes, and seed records.
-- `supabase/functions/client-dashboard/index.ts`: server-side client token validation. The Supabase secret key is read only inside the Edge Function runtime.
+- `supabase/functions/client-dashboard/index.ts`: server-side client token validation, dashboard lookup, payment claim submission, and withdrawal/capital request submission. The Supabase secret key is read only inside the Edge Function runtime.
+- `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status.
+- `.github/workflows/alphaedge-smoke.yml`: runs static smoke checks on pushes and pull requests.
 - `vercel.json`: clean routes and no-store headers for live dashboard assets.
 - `data/clients.json`: intentionally empty. Do not add real client data or access tokens to this public repository.
 
@@ -32,7 +34,16 @@ Client access URLs use `/d?id=CLIENT_ID&t=PRIVATE_TOKEN`. The raw token is issue
 
 ## Data and performance integrity
 
-Dashboard values are administrative records until a broker integration is configured. P&L, capital, win rate, trade count, and capital curves are not automatically broker-sourced or independently verified. This version does not execute trades, hold client funds, verify payments, process withdrawals, or promise returns. Do not represent sample metrics as real trading results.
+Dashboard values are administrative records until a broker integration is configured. P&L, capital, win rate, trade count, and capital curves are not automatically broker-sourced or independently verified. This version does not execute trades, hold client funds, verify payments automatically, or execute withdrawal payouts. It records withdrawal/capital requests for admin review; actual transfers are handled outside the portal. Do not represent admin-maintained metrics as broker-verified trading results or promise returns.
+
+## Current live status
+
+- Production URL: https://alphaedge-ai-chi.vercel.app
+- Admin: https://alphaedge-ai-chi.vercel.app/a-x7k2
+- Client route: https://alphaedge-ai-chi.vercel.app/d
+- Terms: https://alphaedge-ai-chi.vercel.app/terms
+- Payment settings intentionally remain disabled until the owner configures verified UPI/QR and USDT TRC-20 destinations.
+- Broker/exchange synchronization is not connected; metrics remain admin-maintained.
 
 ## Security notes
 
