@@ -34,7 +34,7 @@ Client access URLs use `/d?id=CLIENT_ID&t=PRIVATE_TOKEN`. The raw token is issue
 
 ## Data and performance integrity
 
-Dashboard values are administrative records until a broker integration is configured. P&L, capital, win rate, trade count, and capital curves are not automatically broker-sourced or independently verified. This version does not execute trades, hold client funds, verify payments automatically, or execute withdrawal payouts. It records withdrawal/capital requests for admin review; actual transfers are handled outside the portal. Do not represent admin-maintained metrics as broker-verified trading results or promise returns.
+Dashboard values are administrative records. P&L, capital, win rate, trade count, and capital curves are not automatically sourced from an independent data provider or independently verified. This version does not execute trades, hold client funds, verify payments automatically, or execute withdrawal payouts. It records withdrawal/capital requests for admin review; actual transfers are handled outside the portal. Do not represent admin-maintained metrics as independently verified trading results or promise returns.
 
 ## Current live status
 
@@ -53,7 +53,7 @@ Dashboard values are administrative records until a broker integration is config
 - Admin actions require a verified Supabase Auth session and the database admin role.
 
 ## Project handover
-See [`HANDOVER.md`](./HANDOVER.md) for the complete setup history, architecture, deployment process, admin/client operating workflow, security notes, demo-data status, and remaining acceptance tests.
+See [`HANDOVER.md`](./HANDOVER.md) for the architecture, current production status, admin/client operating workflow, security notes, known limitations, and owner acceptance checklist.
 
 
 ## Production security notes
