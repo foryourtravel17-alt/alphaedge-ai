@@ -118,3 +118,46 @@ a{color:#8de5d1}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+
+/* Institutional trading-terminal visual layer */
+.terminal-banner{
+ position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1.05fr .95fr;
+ min-height:235px;margin:0 0 24px;padding:30px 32px;border-radius:24px;
+ border:1px solid rgba(112,190,190,.2);
+ background:linear-gradient(112deg,rgba(9,27,36,.98) 0%,rgba(12,26,43,.96) 48%,rgba(17,27,54,.94) 100%);
+ box-shadow:0 24px 70px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.05);
+}
+.terminal-banner:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.3;background:radial-gradient(ellipse at 76% 50%,rgba(65,206,177,.25),transparent 44%),radial-gradient(ellipse at 95% 0%,rgba(100,130,255,.23),transparent 42%)}
+.terminal-banner-grid{position:absolute;inset:0;z-index:-1;opacity:.15;background-image:linear-gradient(rgba(160,205,220,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(160,205,220,.18) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(90deg,transparent,black 45%,black)}
+.terminal-banner-copy{align-self:center;z-index:1}
+.terminal-kicker{font:800 clamp(23px,3.5vw,36px)/1.12 Manrope,sans-serif;letter-spacing:-.055em;max-width:430px;margin:12px 0;color:#f2fbff}
+.terminal-banner-copy p{color:#9aafc3;font-size:12px;max-width:340px;line-height:1.7}
+.terminal-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.terminal-badges span{border:1px solid rgba(110,207,192,.22);background:rgba(76,190,169,.07);border-radius:999px;padding:7px 10px;color:#9edbce;font-size:8px;font-weight:800;letter-spacing:.12em}
+.terminal-art{position:relative;min-height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.terminal-art svg{position:relative;z-index:2;width:min(100%,390px);height:auto;overflow:visible;filter:drop-shadow(0 8px 16px rgba(69,220,185,.13));animation:chartFloat 7s ease-in-out infinite}
+@keyframes chartFloat{0%,100%{transform:translateY(3px)}50%{transform:translateY(-5px)}}
+.art-orbit{position:absolute;border:1px solid rgba(99,221,195,.13);border-radius:50%;transform:rotate(-24deg)}
+.orbit-one{width:260px;height:110px}.orbit-two{width:330px;height:145px;border-color:rgba(112,145,255,.13)}
+.art-caption{position:absolute;bottom:0;right:2px;z-index:3;color:#7897a9;font-size:8px;font-weight:800;letter-spacing:.16em}
+.art-caption span{color:#e4c17a;margin-left:8px}
+.terminal-section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin:0 2px 12px}
+.terminal-section-head h2{font:800 21px Manrope,sans-serif;letter-spacing:-.04em;margin:2px 0 0}
+.terminal-data-note{font-size:8px;letter-spacing:.12em;color:#e2bd79;border:1px solid rgba(226,189,121,.2);background:rgba(226,189,121,.06);padding:7px 10px;border-radius:999px;font-weight:800}
+.account-hero{background:linear-gradient(115deg,rgba(14,30,43,.98),rgba(12,20,35,.96) 65%,rgba(21,30,57,.95))}
+.account-hero .metric-value{font-size:clamp(27px,4vw,39px)}
+.account-hero .divider{margin:22px 0}
+.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat-card{min-height:100px}
+.stat-card .stat-label:before{content:"";display:inline-block;width:5px;height:5px;margin:0 7px 1px 0;border-radius:50%;background:#5ce1c0;box-shadow:0 0 9px rgba(92,225,192,.6)}
+@media(max-width:640px){
+ .terminal-banner{grid-template-columns:1fr;padding:24px 21px 12px;min-height:0}
+ .terminal-banner-copy{padding-top:4px}
+ .terminal-art{min-height:145px;margin-top:4px}
+ .terminal-art svg{max-width:320px}
+ .terminal-section-head{align-items:flex-start;flex-direction:column}
+ .terminal-data-note{font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){.terminal-art svg{animation:none}}
