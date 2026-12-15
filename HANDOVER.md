@@ -1,272 +1,209 @@
 <!-- // FILE: HANDOVER.md -->
 # AlphaEdge AI — Complete Project Handover
 
-Last reviewed: 15 December 2026 — release audit
+Last reviewed: 16 December 2026
 
-This file is the operational handover for the AlphaEdge AI client portal. It records the project as it exists now, explains the original setup and day-to-day client workflow, and separates working features from items that are not implemented.
+This is the operational handover for the AlphaEdge AI client portal and admin console. It distinguishes verified implementation from features that are deliberately disabled or still require owner action. It does not contain passwords, private client links, payment credentials, or server secrets.
 
-## 1. Project identity and ownership
+## 1. Project identity
 
 - Product: AlphaEdge AI — Client Terminal and Admin Console.
-- GitHub repository: https://github.com/foryourtravel17-alt/alphaedge-ai
-- Main branch: `main`
-- Live Vercel URL: https://alphaedge-ai-chi.vercel.app
-- Admin URL: https://alphaedge-ai-chi.vercel.app/a-x7k2
-- Client URL pattern: `https://alphaedge-ai-chi.vercel.app/d?id=CLIENT_ID&t=PRIVATE_TOKEN`
-- Supabase organization: `AlphaEdge AI` (separate from Bullseye Theory).
+- GitHub: https://github.com/foryourtravel17-alt/alphaedge-ai
+- Branch: `main`
+- Production: https://alphaedge-ai-chi.vercel.app
+- Client route: https://alphaedge-ai-chi.vercel.app/d
+- Admin route: https://alphaedge-ai-chi.vercel.app/a-x7k2
+- Terms route: https://alphaedge-ai-chi.vercel.app/terms
 - Supabase project reference: `qyeugkptuslyygadwiho`
-- Supabase project URL: `https://qyeugkptuslyygadwiho.supabase.co`
-- Supabase region: `eu-central-1` (Frankfurt, chosen through the Auto region selection).
+- Supabase URL: https://qyeugkptuslyygadwiho.supabase.co
 - Designated admin email: `foryourtravel17@gmail.com`
+- Support WhatsApp: intentionally blank / not configured.
 
-**Project isolation rule:** AlphaEdge AI must use only the `alphaedge-ai` GitHub repository and the dedicated Supabase project above. Do not connect it to, migrate into, or modify Bullseye Theory's repositories, Supabase project, tables, functions, or automations.
+**Isolation rule:** AlphaEdge AI uses only this repository and its dedicated Supabase project. Do not mix it with Bullseye Theory repositories, databases, functions, credentials, or automations.
 
-## 2. What was built
+## 2. Production architecture
 
-The application uses plain HTML, CSS and JavaScript; no React, npm build, or framework build step is required.
+The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build step is required.
 
-| File / area | Purpose |
+| Component | Responsibility |
 |---|---|
-| `index.html` | Client dashboard shell and Chart.js 4.4.1 |
-| `app.js` | Calls the secure client-dashboard Edge Function and renders the matched account |
-| `admin.html` | Supabase Auth login, client CRUD, payment settings, link rotation, CSV export and client request review |
-| `style.css` | Responsive dark trading-terminal design |
-| `data/clients.json` | Empty public JSON file; client information belongs in Supabase, not this file |
-| `vercel.json` | `/d`, `/a-x7k2` and `/terms` rewrites; no-store cache headers for app assets |
-| `supabase/migrations/` | AlphaEdge schema, payment settings, access-token security, permissions and request workflow |
-| `supabase/functions/client-dashboard/index.ts` | Server-side private-link validation and client record lookup |
+| `index.html`, `app.js`, `style.css` | Client terminal, responsive visual layer, chart rendering, request forms and client-side states |
+| `admin.html` | Supabase Auth admin sign-in, client management, private-link issuance/rotation, payment settings and request review |
+| `terms.html` | Public terms page; draft wording requires legal review before commercial use |
+| `vercel.json` | Clean routes and no-store cache headers |
+| `supabase/migrations/` | Database schema, RLS, role bootstrap, token security, payment settings and request workflow |
+| `supabase/functions/client-dashboard/index.ts` | Private-link validation and server-side client dashboard, payment claim, and request operations |
+| `.github/workflows/alphaedge-smoke.yml` | Push/PR static checks and scheduled production route checks |
 
-The design is mobile-first, with a dark interface and responsive admin layout.
+### Routes
 
-## 3. Hosting and deployment setup
+- `/` — public client app shell.
+- `/d?id=CLIENT_ID&t=PRIVATE_TOKEN` — private client dashboard.
+- `/a-x7k2` — admin console.
+- `/terms` — terms page.
 
-### First-time Vercel import
+The private client URL is a bearer credential. Anyone who obtains a valid link may access that client's permitted dashboard data. Keep links private and rotate a link immediately if it is exposed or lost.
 
-The existing Vercel project was created by importing `foryourtravel17-alt/alphaedge-ai` from GitHub.
+## 3. Supabase production state
 
-Use these build settings if recreating it:
+Verified live project status:
+- Project is active.
+- Edge Function `client-dashboard` is ACTIVE, version **10**.
+- Platform JWT verification is disabled intentionally because the function validates the private client ID/token itself.
+- Four public tables were found; all have Row Level Security enabled:
+  - `ae_profiles`
+  - `ae_clients`
+  - `ae_settings`
+  - `ae_client_requests`
+- Twelve migrations are recorded in the live migration history. Do not replay them blindly or duplicate their schema changes.
+- Current database inventory at review: one admin profile, three client records and five request records. No client-specific information is reproduced in this document.
 
-| Setting | Value |
-|---|---|
-| Framework preset | Other |
-| Root directory | `./` |
-| Build command | Empty |
-| Output directory | Empty |
-| Install command | Empty |
+### Private-link security
 
-There is no build step because the project is static HTML/CSS/JavaScript.
+1. Admin issues a cryptographically random client token.
+2. Only the SHA-256 hash is stored in `ae_clients.access_token_hash`.
+3. The raw token is shown/copied at issuance and must be saved privately by the owner.
+4. Client browser sends ID/token to the Edge Function.
+5. Edge Function hashes the token and validates the matching record server-side.
+6. Server secret is read only from Supabase Edge Function environment variables; never place it in frontend code, GitHub, or public files.
+7. Rotating a link changes the stored hash and invalidates the previous link.
 
-### How future deployments work
+### Edge Function v10 hardening
 
-1. Make code changes only in `foryourtravel17-alt/alphaedge-ai`, branch `main`.
-2. Commit/push the change to GitHub.
-3. Open Vercel → AlphaEdge AI → Deployments.
-4. Confirm a deployment for the latest `main` commit appears and reaches **Ready / Production**.
-5. Open the live Admin and Client URLs and run the smoke checks in section 10.
+The latest deployment adds two access checks:
+- Client request-history retrieval now requires the matched account to be ACTIVE and dashboard access to be enabled.
+- Payment claim submission now requires a valid client link, an AWAITING_PAYMENT account, dashboard access not already granted, and the global payment setting to be enabled. The update is additionally scoped to AWAITING_PAYMENT.
 
-Latest source updates add client-visible request history, a token-validated request-history API, daily scheduled production route checks, a branded cinematic client hero, animated chart/candlestick artwork, and versioned frontend asset URLs to bypass stale browser caches. Confirm the latest matching Vercel deployment reaches Ready before treating every new UI change as live.
+The function still validates request types and amount bounds, limits request history to the latest 20 rows, and returns only the fields needed by the client portal.
 
-## 4. Supabase backend
+## 4. Admin console operating guide
 
-The separate Supabase project is Active/Healthy.
+Open https://alphaedge-ai-chi.vercel.app/a-x7k2
 
-### Main database tables
+1. Sign in using the designated admin email and the password created in Supabase Auth.
+2. The admin console checks the signed-in account's database role before loading management controls.
+3. Create or select a client record.
+4. Maintain the account fields (plan, status, capital, P&L, win rate, trade count and capital curve) only from records you can substantiate.
+5. Set status to ACTIVE and grant dashboard access only after the business has completed its own approval checks.
+6. Save changes to the database.
+7. Generate/copy a private link for a new client. For an existing client, use the link rotation action; the previous link is invalidated.
+8. Review client withdrawal/capital requests in the request review area and update their status only after the actual business decision/action is complete.
+9. Export CSV only when needed for private internal records. Protect exported personal data.
 
-- `public.ae_clients`: client ID, display name, phone, subscription plan, access flag, status, capital, P&L, win rate, trade count, joined date, ticket, capital curve, timestamps and private token hash.
-- `public.ae_profiles`: maps Supabase Auth user IDs to application roles (`admin` or `client`) and optional client IDs.
-- `public.ae_settings`: admin-managed payment configuration and INR plan prices.
-- `public.ae_client_requests`: withdrawal/capital requests, INR amount, status and timestamps.
+Never send a Supabase password, service secret, raw client token or database credential in chat or to a customer.
 
-All public tables have Row Level Security enabled.
+## 5. Client portal workflow
 
-### Admin security
+The client opens the individual URL supplied by the admin. No Supabase login is required for the client.
 
-- Admin signs in through Supabase Auth.
-- The admin page checks that the signed-in email is `foryourtravel17@gmail.com`.
-- It then checks `ae_profiles.role = 'admin'` in the database.
-- The admin profile is automatically assigned by an Auth user trigger for that one exact email.
-- The admin user has been created, email-confirmed and verified as role `admin`.
+Available client features:
+- Client identity and access status.
+- Account capital, daily P&L, win rate and trade count.
+- Capital curve when at least two points are saved; it is labelled as illustrative.
+- Withdrawal request submission.
+- Capital request submission, including preset values and a custom amount.
+- My Requests history for the latest 20 requests, with status and timestamps.
+- Subscription/payment state screens when relevant.
 
-Never share the Supabase Auth password in chat, GitHub, screenshots or this document.
+The client portal records a request; it does not approve or execute a withdrawal, transfer funds, or automatically add capital. Admin review is a separate business operation.
 
-### Client data security
+## 6. Payment state — deliberately OFF
 
-- Client links are bearer links: the private token is part of the URL.
-- New tokens are generated with browser cryptographic randomness.
-- Only the SHA-256 hash is stored in `ae_clients.access_token_hash`.
-- Authenticated table readers do not have SELECT permission on the hash column.
-- The client browser sends the supplied ID/token to the Edge Function.
-- The Edge Function hashes the token and performs a server-side lookup using the Supabase secret key. The secret key is read from Supabase Edge Function environment variables and is never placed in browser code or GitHub.
-- The Edge Function is named `client-dashboard`, currently deployed as version 9, with platform JWT verification disabled because it performs its own private-link validation.
-- Version 9 handles dashboard lookup, payment claim submission, `submit_request`, and token-validated `list_requests` actions. Request history returns only request IDs, type, amount, status and timestamps for the matching client. A request is accepted only when the private link is valid and the client is ACTIVE with access enabled. It saves a PENDING request and returns a reference.
-- Minimal explicit table grants are in place for the Edge Function's required client/settings reads, payment-claim updates and request inserts.
-- Its CORS allowlist includes the production Vercel origin and localhost development origins. If a custom domain is added, update this allowlist and redeploy.
+Live database values were checked on 16 December 2026:
+- `payments_enabled = false`
+- UPI ID configured: **No**
+- QR image configured: **No**
+- USDT address configured: **No**
+- Network setting: `TRC-20`
 
-The Supabase publishable key in the frontend is designed for public client use; it is not a secret. The secret/service-role key and database password must never be put in HTML, JavaScript, GitHub, or Vercel public files.
+Do not turn payments on until the owner supplies and independently verifies:
+1. Correct UPI ID and payee/display name.
+2. Correct QR image belonging to that payee.
+3. Correct USDT address and confirmation of the intended network.
+4. Final subscription prices and payment instructions.
+5. A documented manual verification process and customer receipt/support workflow.
 
-### Applied migrations
+No payment gateway, webhook, automatic payment verification, refund automation or payout automation is implemented. A payment reference is only a claim for manual review, not proof of settlement. Never invent or reuse payment destinations.
 
-The live Supabase migration history contains:
+## 7. Data integrity and product limitations
 
-1. `initial_alphaedge_schema`
-2. `bootstrap_alphaedge_admin_email`
-3. `add_client_access_hash_column`
-4. `secure_client_access_tokens`
-5. `restrict_client_token_hash_select`
-6. `0002_payment_settings`
-7. `0003_payment_assets_storage`
-8. `0004_optimize_payment_settings_policy`
-9. `grant_admin_payment_settings_access`
-10. `grant_authenticated_client_table_access`
-11. `grant_edge_function_minimal_table_access`
-12. `create_client_request_workflow`
+- Dashboard figures are admin-maintained records; they are not automatically sourced or independently audited.
+- The capital curve is illustrative account data, not a live market chart.
+- No trade execution, custody of funds, automated investment management, market feed, or automated payout exists in this release.
+- The portal is an account-information and request-management interface.
+- Do not promise returns or present illustrative metrics as verified performance.
+- Do not onboard customers into a funds/capital arrangement until the owner has completed the required legal, regulatory, tax and operational review for the actual business model.
 
-The live migration history is authoritative. Do not blindly replay migrations or make duplicate manual schema changes.
+## 8. Legal and commercial review — owner action required
 
-## 5. Admin panel — daily operating procedure
+The public Terms page exists, but publishing a page does not establish legal compliance. The refund language currently describes a seven-day window and a 5% processing charge; the owner must confirm that this is accurate, lawful, disclosed before payment, and consistent with the actual service. A qualified India-based legal/compliance professional should review at least:
+- The actual service model and whether any regulated activity is involved.
+- Customer-facing claims, performance illustrations and risk disclosures.
+- Subscription, capital deployment and refund wording.
+- Withdrawal handling, dispute process and customer support obligations.
+- Privacy notice, personal-data retention/deletion and consent requirements.
+- Tax, invoicing and consumer-protection requirements.
 
-Open: https://alphaedge-ai-chi.vercel.app/a-x7k2
+Do not treat this handover as a legal opinion or a compliance certificate.
 
-1. Sign in using `foryourtravel17@gmail.com` and the password created in Supabase Auth.
-2. Confirm the panel shows the live database source and registered client count.
-3. Select an existing client row to edit, or tap **NEW CLIENT** to start a new record.
-4. Fill name, phone (optional), plan, status, capital, today's P&L, win rate and trade count.
-5. To give dashboard access, set status to `ACTIVE` and check **Grant dashboard access**.
-6. Tap **SAVE TO DATABASE**. Changes are written to Supabase immediately; no JSON export or redeploy is required for client data.
-7. Tap **REFRESH** to reload the server records.
-8. **EXPORT CSV** downloads the current client list for offline records. It intentionally does not export access tokens.
+## 9. Security and operational findings
 
-### Generate or rotate a client link
+- Supabase security advisor currently reports **Leaked Password Protection Disabled** (warning). Enable it in Supabase Auth settings if the project's plan supports it; the current project plan may restrict this control. Re-check the advisor after enabling.
+- Two database indexes are currently flagged as unused. This is informational; do not drop them without reviewing query patterns and production impact.
+- RLS is enabled on all four public tables checked.
+- No server-side secret was found in the inspected frontend source. Keep the Edge Function secret only in Supabase runtime secrets.
+- Client links are bearer credentials. Revoke/rotate compromised links immediately.
+- Support WhatsApp is blank. The generic support handoff should not be treated as a configured staffed support channel.
 
-- For a newly created client, saving creates a fresh random private token and displays/copies the new access link once.
-- For an existing client, select the client and tap **GENERATE / COPY LINK**.
-- This rotates the token hash in Supabase and invalidates the previous link.
-- Save the newly copied link in your private customer communication channel. The raw token cannot be retrieved from the database later.
-- If the link is lost, rotate it again and send the new one. Do not try to recover the old token from the database.
+## 10. CI/CD and release checks
 
-### Access status rules
+GitHub Actions workflow: `.github/workflows/alphaedge-smoke.yml`
 
-- `ACTIVE` + access checked = client dashboard enabled.
-- Any other status, or access unchecked = dashboard displays the access-pending screen.
-- The admin form blocks granting access unless status is `ACTIVE`.
-- Only activate a real customer after the payment/verification decision has been made by the business.
+Triggers:
+- Push to `main`
+- Pull requests targeting `main`
+- Manual workflow dispatch
+- Daily schedule at 03:30 UTC (09:00 India time)
 
-## 6. Client dashboard — customer workflow
+Checks include:
+- Client JavaScript syntax.
+- Admin inline JavaScript syntax.
+- Vercel route configuration.
+- Client request-history feature markers.
+- Scheduled/manual HTTP 200 checks for `/d`, `/a-x7k2`, `/terms`, `/app.js`, and `/style.css`.
+- Patch whitespace.
+- Guard against server-side secret references in frontend files.
 
-Share only the individual URL generated by the Admin Console:
+A green static smoke check does not test a signed-in admin session, a private client token, payment settlement, or the visual rendering on the owner's device. These still require real-browser acceptance.
 
-`https://alphaedge-ai-chi.vercel.app/d?id=CLIENT_ID&t=PRIVATE_TOKEN`
+## 11. Owner acceptance checklist
 
-The client does not need a Supabase account. The private link is the client access credential.
+- [ ] Sign in to the admin console and confirm the admin role is accepted.
+- [ ] Create a disposable test client, issue a private link, open it on mobile, and then rotate/revoke it.
+- [ ] Test an inactive client link and confirm the dashboard remains blocked.
+- [ ] Test an ACTIVE test client and confirm metrics and capital curve render as intended.
+- [ ] Submit a test withdrawal and capital request; verify it appears in Admin and My Requests; then clean up the test record if appropriate.
+- [ ] Confirm the new v10 request-history and payment guards behave as expected in a real browser.
+- [ ] Review the full mobile visual design on the actual device; report any mismatch with a screenshot.
+- [ ] Enable leaked-password protection if available on the current plan.
+- [ ] Obtain legal/compliance review and approve final customer-facing terms.
+- [ ] Supply and verify payment details before enabling payments.
+- [ ] Configure a real support channel and publish its hours/contact details before customer onboarding.
 
-What the client sees:
-- Client name and account status.
-- Account capital, today's P&L, win rate and total trades.
-- Capital curve when at least two saved points exist.
-- Withdrawal request form with a numeric INR amount.
-- Capital request presets (₹2,500 / ₹4,500 / ₹7,500) and a custom amount field.
-- A request reference after successful submission.
+## 12. Quick links
 
-The customer view omits admin operations, client ID, phone number, joined date, last-updated metadata and the internal Recent Activity feed. The client-facing shell now has AlphaEdge brand wording, a cinematic animated background, custom chart/candlestick hero art, and versioned asset URLs; real browser visual acceptance remains open. It includes a **My Requests** section showing the client's own recent withdrawal/capital request type, amount, date, reference and current review status. Clients can refresh this list; a newly submitted request refreshes it automatically.
-
-A client link should be sent privately. Anyone who obtains a valid link may be able to view that client's portal data. Rotate the link immediately if it is accidentally shared.
-
-## 7. Demo records and safe testing
-
-The following records were seeded for testing only:
-
-| Client | Plan | Status | Access |
-|---|---|---|---|
-| Rahul K. (`CL-4471`) | STARTER | AWAITING_PAYMENT | Disabled |
-| Sneha D. (`CL-4482`) | PRIME | ACTIVE | Enabled |
-
-The user has confirmed these are dummy/demo records. Do not treat these as real customers or enable them as real subscribers. The public file `data/clients.json` is currently empty; the seeded demo records are in the dedicated Supabase database.
-
-The private link for Rahul was used to confirm the stored token hash match. It is a demo-only link and should not be used as a real customer link.
-
-## 8. Features not implemented yet
-
-This is a client-account dashboard and request-management portal, **not** an automated trading platform or broker-connected service.
-
-Not implemented:
-- Broker/exchange API integration or real-time market data.
-- Automatic order execution, stop-loss or take-profit management.
-- Broker-verified P&L, win rate, trade history or capital curve.
-- Payment gateway, webhook or automatic payment verification.
-- Subscription billing/renewals, automated refunds or invoice generation.
-- Automatic withdrawal payouts, custody, deposits or client-fund handling. The portal records requests and lets the admin update review status; actual transfers occur outside this portal.
-- Automated email/SMS/WhatsApp notifications. The support WhatsApp number remains intentionally blank.
-- Client self-service password login; access is through private bearer links.
-- Broker-side reconciliation or risk controls.
-
-Capital, P&L, win rate, trade count and capital curve remain admin-maintained values until a verified broker/data provider is integrated. Amounts are formatted in INR. Do not present admin-entered metrics as broker-verified results or guaranteed returns.
-
-## 9. Security and maintenance checklist
-
-- Keep the GitHub repository private when practical. Earlier commits in the repository history may contain the old dummy JSON seed records even though the current `data/clients.json` is empty.
-- Do not add real customer names, phone numbers, tokens or passwords to GitHub.
-- Never commit Supabase secret keys, service-role keys, database passwords or `.env` files.
-- Keep RLS enabled on every exposed table. When adding a new table, create its policies and explicit grants deliberately; the Supabase project was configured not to grant API access to every new table automatically.
-- Keep public sign-ups disabled if they are not needed. The Admin Console has no public registration flow.
-- Supabase currently reports `auth_leaked_password_protection` as a warning. The owner confirmed the current plan does not permit enabling it; upgrade to a plan supporting this feature and enable it before treating the security checklist as fully complete.
-- Re-run Supabase security/performance checks after any schema or policy changes.
-- If changing the production domain, update the Edge Function CORS allowlist and redeploy it.
-- Keep a private record of each generated client URL; rotate it when lost or exposed.
-- Back up/export client records securely and restrict who can download the CSV.
-
-## 10. Current release verification and remaining checks
-
-Verified:
-- [x] Vercel status successful for application commit `62ef629cd32ce5916defa8e64c9ef4f88a536a29`.
-- [x] GitHub Actions smoke workflow run 18 completed successfully.
-- [x] Admin login and live client list were confirmed by the owner.
-- [x] Client dashboard opened from a generated private link on the owner's device.
-- [x] Edge Function version 9 is Active; request submission and client-owned request history were implemented. Earlier test withdrawal requests were saved as PENDING.
-- [x] Owner confirmed the Admin Client Requests view works.
-- [x] Supabase critical security issue query returned no critical findings.
-- [x] Payment settings are intentionally disabled and all payment destinations are unconfigured.
-
-Still required:
-- [x] Vercel deployment for commit `1390d235bdd28cf3e512e363136a8c810fb0789f` completed successfully; GitHub smoke workflow run 35 completed successfully.
-- [ ] Verify the visual result in a real client browser session on desktop and mobile; browser extension context was unavailable during this release audit.
-- [ ] Create one disposable client after the final release and test its one-time private link.
-- [ ] Run a final mobile overflow/console check. Payment QR/UTR flow requires real destinations first.
-- [ ] Upgrade the Supabase plan if needed and enable leaked-password protection.
-- [ ] Complete the business's applicable legal/compliance review before accepting customer payments or presenting trading/investment services.
-
-A successful GitHub/Vercel build does not replace live browser acceptance testing.
-
-## 11. Official reference links
-
-- Supabase project dashboard: https://supabase.com/dashboard/project/qyeugkptuslyygadwiho
-- Supabase Auth users: https://supabase.com/dashboard/project/qyeugkptuslyygadwiho/auth/users
-- Supabase Edge Functions: https://supabase.com/dashboard/project/qyeugkptuslyygadwiho/functions
-- Vercel project dashboard: https://vercel.com/dashboard
+- Production client portal: https://alphaedge-ai-chi.vercel.app/d
+- Admin console: https://alphaedge-ai-chi.vercel.app/a-x7k2
+- Terms page: https://alphaedge-ai-chi.vercel.app/terms
 - GitHub repository: https://github.com/foryourtravel17-alt/alphaedge-ai
-- Supabase Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
-- Supabase Edge Function secrets: https://supabase.com/docs/guides/functions/secrets
-- Supabase publishable/secret API key guidance: https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
+- Supabase dashboard: https://supabase.com/dashboard/project/qyeugkptuslyygadwiho
 
+## 13. Final status
 
-## 12. December 15, 2026 implementation and release update
+**Implemented and deployed:** static client/admin application, Supabase schema and RLS, hashed private client links, admin client management, request workflow/history, guarded payment-claim endpoint, Terms page, versioned assets, GitHub smoke workflow, and this handover.
 
-- Account amounts use INR (₹) and the `en-IN` locale.
-- Payment settings and payment-assets storage exist, but payments remain OFF until the owner configures and verifies UPI ID/name/QR and a USDT TRC-20 destination.
-- The Admin Console supports client CRUD, private-link generation/rotation, payment settings, QR upload, payment verification and a 30-point capital curve editor.
-- The client dashboard shows performance metrics and a capital curve when data exists. Customer view omits Recent Activity, client ID/phone, joined date and last-updated details.
-- Client withdrawal and capital requests use numeric INR inputs, including custom capital amounts. The Edge Function verifies the private link and ACTIVE/access status before saving requests as PENDING.
-- The Admin Console lists client requests and supports status updates to PENDING, APPROVED, REJECTED or COMPLETED. This is request tracking, not actual payout processing.
-- Edge Function `client-dashboard` is version 9 and Active (last confirmed deployment).
-- GitHub Actions `AlphaEdge smoke checks` runs on every push/PR and validates app/admin JavaScript syntax, Vercel routes, whitespace and frontend secret references.
-- Terms page contains 12 clauses; routes remain `/a-x7k2`, `/terms` and `/d`.
+**Not enabled / not implemented:** payment collection, automatic verification, payouts, trading execution, live market data, and automated funds movement.
 
-### Release status
+**Still owner-dependent:** legal/compliance approval, verified payment details, support contact, leaked-password protection setting (plan-dependent), and real mobile/admin/client browser acceptance.
 
-The production origin remains `https://alphaedge-ai-chi.vercel.app`; no custom domain has been purchased or connected. Previous runtime logs confirm dashboard lookup HTTP 200 and request submission HTTP 201; the current Edge Function is version 9. The two test withdrawal requests were verified in the database as PENDING.
-
-Supabase's current security checks show no critical findings. The remaining warning is leaked-password protection disabled; the owner cannot enable it on the current plan. Broker/exchange integration is not connected, so performance metrics remain admin-maintained.
-
-A recurring AlphaEdge scheduled automation could not be created because the account already has three active scheduled tasks. Existing tasks belonging to other work were left untouched. The repository's GitHub Actions smoke workflow remains active.
-
-Do not onboard paying customers or describe account metrics as broker-verified until payment destinations are configured, plan-limited security settings are addressed, and the business's applicable legal/compliance review is complete.
-
+This is a technical handover of the current implementation, not a claim that the business is ready to accept funds or that all legal/commercial obligations have been completed.
