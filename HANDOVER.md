@@ -269,20 +269,3 @@ A recurring AlphaEdge scheduled automation could not be created because the acco
 
 Do not onboard paying customers or describe account metrics as broker-verified until payment destinations are configured, plan-limited security settings are addressed, and the business's applicable legal/compliance review is complete.
 
-
-The following implementation work was added after the original handover:
-
-- All dashboard currency formatting uses INR (₹) and the `en-IN` locale. Admin capital and P&L labels are rupee-denominated.
-- `supabase/migrations/0002_payment_settings.sql` creates `ae_settings`, adds payment claim columns to `ae_clients`, and enables admin-only settings access.
-- `supabase/migrations/0003_payment_assets_storage and 0004_optimize_payment_settings_policy.sql` creates the public-read `payment-assets` bucket with admin-only insert, update and delete policies.
-- Client dashboard Edge Function `client-dashboard` is now version 7. It returns payment settings and the client's payment claim fields, never the token hash. It also accepts a token-verified `submit_payment` action that stores UTR/transaction references on the server.
-- Client payment gate supports the disabled-payment support message, UPI QR/UPI intent, USDT TRC-20 display, local receipt persistence and server-side claim persistence.
-- Admin panel now includes payment settings, QR upload, payment verification and a 30-point capital curve editor.
-- Client dashboard includes withdrawal request, capital request amounts and an illustrative technical activity log.
-- `terms.html` contains 12 terms clauses; client and admin footers link to it.
-- Admin route is now `/a-x7k2`; terms route is `/terms`; client route remains `/d`.
-- The Vercel config applies no-store headers to dashboard assets.
-
-The payment settings row starts with payments disabled. Before enabling payments, the administrator must configure and verify the UPI ID, QR image and USDT destination. The AlphaEdge support WhatsApp destination still needs the business owner to supply and confirm the correct phone number in `app.js` at `SUPPORT_WHATSAPP`.
-
-The latest Edge Function is deployed and Active (version 7). GitHub reports a successful Vercel deployment status for the latest handover commit. Full live browser acceptance testing (payment gate, QR rendering, UTR submission, 390px overflow and browser console) is still required; a source-level syntax check alone does not establish those live results.
