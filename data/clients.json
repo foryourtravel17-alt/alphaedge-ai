@@ -1,4 +1,1 @@
-[
-  {"id":"CL-4471","token":"rahul-4471-ae9x","name":"Rahul K.","phone":"9876543210","plan":"STARTER","access":false,"capital":0,"status":"AWAITING_PAYMENT","winRate":0,"trades":0,"pnlToday":0,"joined":"2026-12-15","ticket":"AE-TK-4471","curve":[]},
-  {"id":"CL-4482","token":"sneha-4482-ae7p","name":"Sneha D.","phone":"9876501234","plan":"PRIME","access":true,"capital":4500,"status":"ACTIVE","winRate":78.4,"trades":126,"pnlToday":184.5,"joined":"2026-12-10","ticket":"AE-TK-4482","curve":[4200,4218,4209,4240,4232,4265,4254,4280,4272,4298,4310,4302,4335,4320,4350,4342,4368,4380,4372,4405,4390,4420,4412,4445,4432,4460,4452,4480,4470,4500]}
-]
+[]
