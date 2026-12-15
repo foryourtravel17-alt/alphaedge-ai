@@ -373,11 +373,50 @@ async function submitClientRequest(requestType, rawAmount, button, messageNode) 
     messageNode.textContent = '₹' + new Intl.NumberFormat('en-IN').format(amount) + ' request submitted successfully. Reference: ' + result.request.id;
     messageNode.className = 'helper success-text';
     button.textContent = 'REQUEST SUBMITTED';
+    await loadClientRequestHistory();
   } catch (error) {
     messageNode.textContent = error.message || 'Request submission failed. Please retry.';
     messageNode.className = 'helper negative';
     button.textContent = originalLabel;
     button.disabled = false;
+  }
+}
+
+async function loadClientRequestHistory() {
+  const container = document.getElementById('clientRequestHistory');
+  if (!container) return;
+  container.innerHTML = '<p class="muted small">Loading your requests…</p>';
+  try {
+    const response = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      cache: 'no-store',
+      body: JSON.stringify({ id: clientId, token, action: 'list_requests' })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(payload.requests)) {
+      throw new Error(payload.error || 'Request history is temporarily unavailable.');
+    }
+    if (!payload.requests.length) {
+      container.innerHTML = '<p class="muted small">You have not submitted any requests yet.</p>';
+      return;
+    }
+    container.innerHTML = payload.requests.map(request => {
+      const status = String(request.status || 'PENDING').toUpperCase();
+      const tone = status === 'COMPLETED' ? 'positive' : (status === 'REJECTED' ? 'negative' : 'muted');
+      const date = request.created_at ? new Date(request.created_at).toLocaleString('en-IN', {
+        dateStyle: 'medium', timeStyle: 'short'
+      }) : '—';
+      return '<div class="info-row request-history-row"><div><strong>' +
+        esc(String(request.request_type || '').replaceAll('_', ' ')) +
+        '</strong><div class="muted small">' + esc(date) + '</div><div class="muted small mono">Ref: ' +
+        esc(request.id) + '</div></div><div style="text-align:right"><strong>' +
+        money(request.amount) + '</strong><div class="small ' + tone + '">' + esc(status) +
+        '</div></div></div>';
+    }).join('');
+  } catch (error) {
+    console.error('Client request history failed:', error);
+    container.innerHTML = '<p class="muted small">Could not load request status. Please refresh this page to try again.</p>';
   }
 }
 
@@ -406,9 +445,14 @@ function renderDashboard(client) {
     '</section>' +
     renderCurve(client.curve) +
     renderAccountActions(client) +
+    '<section class="panel"><div class="panel-head"><strong>MY REQUESTS</strong><button type="button" class="secondary-btn" id="refreshRequestsBtn">REFRESH</button></div>' +
+    '<p class="muted small">Track your withdrawal and capital request status here.</p>' +
+    '<div id="clientRequestHistory" aria-live="polite"><p class="muted small">Loading your requests…</p></div></section>' +
     '<p class="helper muted" style="text-align:center;padding:4px 10px">Performance figures reflect account records maintained by AlphaEdge. Live broker synchronization is not connected.</p>';
 
   drawCurve(client.curve);
+  loadClientRequestHistory();
+  document.getElementById('refreshRequestsBtn').addEventListener('click', loadClientRequestHistory);
   document.querySelectorAll('[data-capital-preset]').forEach(button => {
     button.addEventListener('click', () => {
       const input = document.getElementById('capitalRequestAmount');
