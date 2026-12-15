@@ -64,7 +64,7 @@ There is no build step because the project is static HTML/CSS/JavaScript.
 4. Confirm a deployment for the latest `main` commit appears and reaches **Ready / Production**.
 5. Open the live Admin and Client URLs and run the smoke checks in section 10.
 
-The initial deployment was confirmed on Vercel, but the very latest source commits made during this handover still need their latest Production deployment status checked in Vercel. Do not assume a GitHub commit is live until the matching Vercel deployment is Ready.
+Latest source updates add a client-visible request history panel, a token-validated request-history API, and daily scheduled production route checks in GitHub Actions. Confirm the latest matching Vercel deployment reaches Ready before treating every new UI change as live.
 
 ## 4. Supabase backend
 
@@ -98,7 +98,7 @@ Never share the Supabase Auth password in chat, GitHub, screenshots or this docu
 - The client browser sends the supplied ID/token to the Edge Function.
 - The Edge Function hashes the token and performs a server-side lookup using the Supabase secret key. The secret key is read from Supabase Edge Function environment variables and is never placed in browser code or GitHub.
 - The Edge Function is named `client-dashboard`, currently deployed as version 8, with platform JWT verification disabled because it performs its own private-link validation.
-- Version 8 handles dashboard lookup, payment claim submission and `submit_request` actions. A request is accepted only when the private link is valid and the client is ACTIVE with access enabled. It saves a PENDING request and returns a reference.
+- Version 9 handles dashboard lookup, payment claim submission, `submit_request`, and token-validated `list_requests` actions. Request history returns only request IDs, type, amount, status and timestamps for the matching client. A request is accepted only when the private link is valid and the client is ACTIVE with access enabled. It saves a PENDING request and returns a reference.
 - Minimal explicit table grants are in place for the Edge Function's required client/settings reads, payment-claim updates and request inserts.
 - Its CORS allowlist includes the production Vercel origin and localhost development origins. If a custom domain is added, update this allowlist and redeploy.
 
@@ -167,7 +167,7 @@ What the client sees:
 - Capital request presets (₹2,500 / ₹4,500 / ₹7,500) and a custom amount field.
 - A request reference after successful submission.
 
-The customer view omits admin operations, client ID, phone number, joined date, last-updated metadata and the Recent Activity feed.
+The customer view omits admin operations, client ID, phone number, joined date, last-updated metadata and the internal Recent Activity feed. It includes a **My Requests** section showing the client's own recent withdrawal/capital request type, amount, date, reference and current review status. Clients can refresh this list; a newly submitted request refreshes it automatically.
 
 A client link should be sent privately. Anyone who obtains a valid link may be able to view that client's portal data. Rotate the link immediately if it is accidentally shared.
 
