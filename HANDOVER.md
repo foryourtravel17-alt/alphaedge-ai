@@ -153,7 +153,7 @@ Do not treat this handover as a legal opinion or a compliance certificate.
 - RLS is enabled on all four public tables checked.
 - No server-side secret was found in the inspected frontend source. Keep the Edge Function secret only in Supabase runtime secrets.
 - Client links are bearer credentials. Revoke/rotate compromised links immediately.
-- Support WhatsApp is blank. The generic support handoff should not be treated as a configured staffed support channel.
+- Support WhatsApp is blank. Client support states now show a clear not-configured notice instead of opening a generic chat link.
 
 ## 10. CI/CD and release checks
 
