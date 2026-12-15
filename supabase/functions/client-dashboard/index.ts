@@ -103,6 +103,9 @@ Deno.serve(async (req: Request) => {
       const clientRows = await clientResponse.json();
       const requestClient = Array.isArray(clientRows) ? clientRows[0] : null;
       if (!requestClient) return json(401, { error: "invalid_link" }, origin);
+      if (requestClient.status !== "ACTIVE" || requestClient.access !== true) {
+        return json(403, { error: "account_not_active" }, origin);
+      }
 
       const requestQuery = new URLSearchParams({
         select: "id,request_type,amount,status,created_at,updated_at",
@@ -206,8 +209,54 @@ Deno.serve(async (req: Request) => {
         return json(400, { error: "invalid_payment_reference" }, origin);
       }
 
+      const paymentClientQuery = new URLSearchParams({
+        select: "id,status,access",
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
+        limit: "1",
+      });
+      const paymentClientResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + paymentClientQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!paymentClientResponse.ok) {
+        const diagnostic = await paymentClientResponse.text();
+        console.error("Payment client validation failed:", paymentClientResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "payment_submission_unavailable" }, origin);
+      }
+      const paymentClients = await paymentClientResponse.json();
+      const paymentClient = Array.isArray(paymentClients) ? paymentClients[0] : null;
+      if (!paymentClient) return json(401, { error: "invalid_link" }, origin);
+      if (paymentClient.status !== "AWAITING_PAYMENT" || paymentClient.access === true) {
+        return json(403, { error: "payment_not_available" }, origin);
+      }
+
+      const paymentSettingsResponse = await fetch(
+        projectUrl + "/rest/v1/ae_settings?select=payments_enabled&id=eq.1&limit=1",
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!paymentSettingsResponse.ok) {
+        const diagnostic = await paymentSettingsResponse.text();
+        console.error("Payment settings validation failed:", paymentSettingsResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "payment_submission_unavailable" }, origin);
+      }
+      const paymentSettingsRows = await paymentSettingsResponse.json();
+      const paymentSettings = Array.isArray(paymentSettingsRows) ? paymentSettingsRows[0] : null;
+      if (!paymentSettings || paymentSettings.payments_enabled !== true) {
+        return json(403, { error: "payments_disabled" }, origin);
+      }
+
       const updateQuery = new URLSearchParams({
         id: "eq." + id,
+        status: "eq.AWAITING_PAYMENT",
         access_token_hash: "eq." + tokenHash,
         select: "id",
       });
