@@ -370,7 +370,7 @@ async function submitClientRequest(requestType, rawAmount, button, messageNode) 
         ? 'Your account is not active for requests.'
         : (result.error || 'Could not submit your request. Please retry.'));
     }
-    messageNode.textContent = 'Request submitted successfully. Reference: ' + result.request.id;
+    messageNode.textContent = '₹' + new Intl.NumberFormat('en-IN').format(amount) + ' request submitted successfully. Reference: ' + result.request.id;
     messageNode.className = 'helper success-text';
     button.textContent = 'REQUEST SUBMITTED';
   } catch (error) {
