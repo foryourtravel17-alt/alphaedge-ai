@@ -190,7 +190,7 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
       window.prompt('Copy UPI ID:', upiId);
     }
   });
-  document.getElementById('paymentClaimForm').addEventListener('submit', event => {
+  document.getElementById('paymentClaimForm').addEventListener('submit', async event => {
     event.preventDefault();
     const ref = document.getElementById('paymentReference').value.trim();
     if (!ref) return;
