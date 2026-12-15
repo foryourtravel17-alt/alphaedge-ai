@@ -128,6 +128,7 @@ function renderVerification(client, payment, amount) {
 
 function renderPayment(client, settings, amount = Number(settings.price_starter) || 999, purpose = 'STARTER') {
   stopChart();
+  selectedPaymentTab = 'UPI';
   const usdtAmount = (amount / USDT_INR_RATE).toFixed(2);
   const upiId = String(settings.upi_id || '');
   const upiName = String(settings.upi_name || 'AlphaEdge AI');
