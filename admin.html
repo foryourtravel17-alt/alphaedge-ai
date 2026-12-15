@@ -141,6 +141,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 let clients = [];
+let clientRequests = [];
 let selectedId = null;
 let busy = false;
 const $ = id => document.getElementById(id);
