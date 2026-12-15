@@ -48,6 +48,6 @@ See [`HANDOVER.md`](./HANDOVER.md) for the complete setup history, architecture,
 ## Production security notes
 - Admin route: `/a-x7k2` (Vercel rewrite to `admin.html`).
 - Terms route: `/terms` (Vercel rewrite to `terms.html`).
-- If the production domain changes, update the origin allowlist in `supabase/functions/client-dashboard/index.ts` and redeploy the Edge Function.
-- Keep Supabase Auth leaked password protection ON.
+- If the production domain changes, update the CORS origin allowlist in `supabase/functions/client-dashboard/index.ts` and redeploy the Edge Function.
+- Enable and keep Supabase Auth leaked password protection ON. The current Supabase security advisor still reports it as disabled; enable it manually in Auth settings.
 - All account amounts are formatted in INR (₹) using the en-IN locale.
