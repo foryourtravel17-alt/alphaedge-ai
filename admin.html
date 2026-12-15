@@ -52,6 +52,32 @@
       </div>
     </div>
 
+    <section class="panel" id="paymentSettingsPanel">
+      <div class="panel-head"><strong>PAYMENT SETTINGS</strong><span class="tag">ADMIN ONLY</span></div>
+      <div id="qrRotationWarning" class="notice hidden" style="border-color:rgba(251,191,36,.45);color:#fbbf24">QR 3+ din se change nahi hua — rotate karo</div>
+      <div class="field"><label><input id="paymentsEnabled" type="checkbox" style="width:auto"> Enable payment details for clients</label></div>
+      <div class="inline-field">
+        <div class="field"><label for="settingUpiId">UPI ID</label><input id="settingUpiId" maxlength="160"></div>
+        <div class="field"><label for="settingUpiName">UPI name</label><input id="settingUpiName" maxlength="120"></div>
+      </div>
+      <div class="field"><label for="settingQrFile">QR image file</label><input id="settingQrFile" type="file" accept="image/png,image/jpeg,image/webp"></div>
+      <p id="qrCurrentLabel" class="helper">No custom QR image uploaded. UPI QR will be generated from the UPI ID.</p>
+      <div class="inline-field">
+        <div class="field"><label for="settingUsdtAddress">USDT address</label><textarea id="settingUsdtAddress" rows="2" maxlength="220"></textarea></div>
+        <div class="field"><label for="settingUsdtNetwork">USDT network</label><input id="settingUsdtNetwork" value="TRC-20" readonly></div>
+      </div>
+      <div class="inline-field">
+        <div class="field"><label for="settingStarter">Starter price (₹)</label><input id="settingStarter" type="number" min="1" step="1" value="999"></div>
+        <div class="field"><label for="settingPrime">Prime price (₹)</label><input id="settingPrime" type="number" min="1" step="1" value="4500"></div>
+      </div>
+      <div class="inline-field">
+        <div class="field"><label for="settingElite">Elite price (₹)</label><input id="settingElite" type="number" min="1" step="1" value="7500"></div>
+        <div class="field"><label for="settingCapital">Capital request (₹)</label><input id="settingCapital" type="number" min="1" step="1" value="2500"></div>
+      </div>
+      <button class="primary-btn" id="savePaymentBtn" type="button">SAVE PAYMENT SETTINGS</button>
+      <p id="paymentSettingsMessage" class="helper" aria-live="polite"></p>
+    </section>
+
     <div class="admin-grid">
       <section class="panel">
         <div class="record-meta"><div><div class="eyebrow">CLIENT RECORD</div><strong id="formHeading">New client</strong></div><span class="tag" id="formMode">NEW</span></div>
@@ -71,6 +97,10 @@
             <div class="field"><label for="clientWinRate">Win rate %</label><input id="clientWinRate" type="number" min="0" max="100" step=".1" value="0"></div>
             <div class="field"><label for="clientTrades">Total trades</label><input id="clientTrades" type="number" min="0" step="1" value="0"></div>
           </div>
+          <div class="field"><label for="clientPaymentRef">Payment ref</label><input id="clientPaymentRef" readonly placeholder="No payment reference submitted"></div>
+          <button class="secondary-btn" id="markVerifiedBtn" type="button">MARK PAYMENT VERIFIED</button>
+          <div class="field"><label for="clientCurve">Capital curve (30 comma-separated points)</label><textarea id="clientCurve" rows="3" placeholder="30 illustrative capital points, comma separated"></textarea></div>
+          <button class="secondary-btn" id="autoCurveBtn" type="button">AUTO-GENERATE FROM CAPITAL</button>
           <div class="field"><label><input id="clientAccess" type="checkbox" style="width:auto"> Grant dashboard access</label></div>
           <p class="helper">Access is granted only when the client status is ACTIVE. Metrics entered here are administrative records, not broker-verified trading results.</p>
           <div class="form-actions">
@@ -129,7 +159,7 @@ function setMessage(message, success = false) {
 }
 function setBusy(value) {
   busy = value;
-  ['saveBtn','newBtn','copyBtn','refreshBtn','exportBtn','logoutBtn'].forEach(id => {
+  ['saveBtn','newBtn','copyBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
     if ($(id)) $(id).disabled = value;
   });
 }
@@ -181,7 +211,7 @@ async function verifyAdmin() {
 async function loadClients() {
   const { data, error } = await sb
     .from('ae_clients')
-    .select('id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,created_at')
+    .select('id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,created_at,payment_method,payment_ref,payment_claimed_at')
     .order('created_at', { ascending: false });
   if (error) {
     if (error.code === 'PGRST106' || error.code === 'PGRST205' || error.code === 'PGRST202') {
@@ -195,6 +225,124 @@ async function loadClients() {
   if (selectedId && clients.some(client => client.id === selectedId)) selectClient(selectedId);
   else if (clients.length) selectClient(clients[0].id);
   else resetForm();
+}
+
+async function loadPaymentSettings() {
+  const { data, error } = await sb.from('ae_settings')
+    .select('id,payments_enabled,upi_id,upi_name,qr_image_url,usdt_address,usdt_network,price_starter,price_prime,price_elite,price_capital,updated_at')
+    .eq('id', 1).single();
+  if (error) throw new Error(error.message || 'Could not load payment settings.');
+  $('paymentsEnabled').checked = !!data.payments_enabled;
+  $('settingUpiId').value = data.upi_id || '';
+  $('settingUpiName').value = data.upi_name || '';
+  $('settingUsdtAddress').value = data.usdt_address || '';
+  $('settingUsdtNetwork').value = data.usdt_network || 'TRC-20';
+  $('settingStarter').value = Number(data.price_starter) || 999;
+  $('settingPrime').value = Number(data.price_prime) || 4500;
+  $('settingElite').value = Number(data.price_elite) || 7500;
+  $('settingCapital').value = Number(data.price_capital) || 2500;
+  $('qrCurrentLabel').textContent = data.qr_image_url ? 'Custom QR image is configured.' : 'No custom QR image uploaded. UPI QR will be generated from the UPI ID.';
+  const updatedAt = data.updated_at ? new Date(data.updated_at).getTime() : 0;
+  $('qrRotationWarning').classList.toggle('hidden', !updatedAt || Date.now() - updatedAt <= 3 * 86400000);
+}
+
+async function savePaymentSettings() {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await verifyAdmin();
+    let qrImageUrl = null;
+    const { data: existing, error: existingError } = await sb.from('ae_settings')
+      .select('qr_image_url').eq('id', 1).single();
+    if (existingError) throw existingError;
+    qrImageUrl = existing.qr_image_url || null;
+
+    const file = $('settingQrFile').files[0];
+    if (file) {
+      if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        throw new Error('Choose a PNG, JPEG or WEBP QR image under 5 MB.');
+      }
+      const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-');
+      const storagePath = 'qr/' + Date.now() + '-' + safeName;
+      const { error: uploadError } = await sb.storage.from('payment-assets')
+        .upload(storagePath, file, { upsert: true, contentType: file.type });
+      if (uploadError) throw uploadError;
+      const { data: publicData } = sb.storage.from('payment-assets').getPublicUrl(storagePath);
+      qrImageUrl = publicData.publicUrl;
+    }
+
+    const prices = ['settingStarter','settingPrime','settingElite','settingCapital'].map(id => Number($(id).value));
+    if (!prices.every(value => Number.isInteger(value) && value > 0)) throw new Error('All payment prices must be positive whole rupee amounts.');
+    const values = {
+      payments_enabled: $('paymentsEnabled').checked,
+      upi_id: $('settingUpiId').value.trim() || null,
+      upi_name: $('settingUpiName').value.trim() || null,
+      qr_image_url: qrImageUrl,
+      usdt_address: $('settingUsdtAddress').value.trim() || null,
+      usdt_network: 'TRC-20',
+      price_starter: prices[0],
+      price_prime: prices[1],
+      price_elite: prices[2],
+      price_capital: prices[3],
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await sb.from('ae_settings').update(values).eq('id', 1);
+    if (error) throw error;
+    $('paymentSettingsMessage').textContent = 'Payment settings saved to Supabase.';
+    $('paymentSettingsMessage').className = 'helper success-text';
+    $('settingQrFile').value = '';
+    await loadPaymentSettings();
+    toast('Payment settings saved.');
+  } catch (error) {
+    console.error(error);
+    $('paymentSettingsMessage').textContent = error.message || 'Could not save payment settings.';
+    $('paymentSettingsMessage').className = 'helper negative';
+    toast(error.message || 'Payment settings save failed.');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function markPaymentVerified() {
+  if (busy || !selectedId) return;
+  const client = clients.find(item => item.id === selectedId);
+  if (!client || !client.payment_ref) {
+    toast('No payment reference is available to verify.');
+    return;
+  }
+  if (!window.confirm('Confirm that the payment reference has been checked outside this dashboard?')) return;
+  setBusy(true);
+  try {
+    await verifyAdmin();
+    const { error } = await sb.from('ae_clients')
+      .update({ access: true, status: 'ACTIVE' })
+      .eq('id', selectedId);
+    if (error) throw error;
+    await loadClients();
+    selectClient(selectedId);
+    toast('Payment marked verified. Client access is ACTIVE.');
+  } catch (error) {
+    toast(error.message || 'Could not activate client access.');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function autoGenerateCurve() {
+  const capital = Number($('clientCapital').value);
+  if (!Number.isFinite(capital) || capital < 0) {
+    toast('Enter a valid account capital first.');
+    return;
+  }
+  const points = [capital];
+  for (let index = 1; index < 30; index += 1) {
+    const change = -0.011 + Math.random() * 0.066;
+    points.push(Math.max(0, points[index - 1] / (1 + change)));
+  }
+  points.reverse();
+  points[points.length - 1] = capital;
+  $('clientCurve').value = points.map(value => value.toFixed(2)).join(', ');
+  toast('30 illustrative capital points generated.');
 }
 
 function renderRows() {
@@ -234,6 +382,8 @@ function selectClient(id) {
   $('clientWinRate').value = Number(client.win_rate) || 0;
   $('clientTrades').value = Number(client.trades) || 0;
   $('clientAccess').checked = !!client.access;
+  $('clientPaymentRef').value = client.payment_ref || '';
+  $('clientCurve').value = Array.isArray(client.curve) ? client.curve.join(', ') : '';
   setMessage('Editing a saved database record.');
   renderRows();
 }
@@ -252,6 +402,8 @@ function resetForm() {
   $('clientWinRate').value = '0';
   $('clientTrades').value = '0';
   $('clientAccess').checked = false;
+  $('clientPaymentRef').value = '';
+  $('clientCurve').value = '';
   setMessage('New record. Save it to create this client in the database.');
   renderRows();
 }
@@ -264,9 +416,12 @@ function readForm() {
   const pnl = Number($('clientPnl').value);
   const winRate = Number($('clientWinRate').value);
   const trades = Number($('clientTrades').value);
+  const curveText = $('clientCurve').value.trim();
+  const curve = curveText ? curveText.split(',').map(value => Number(value.trim())) : [];
 
   if (!name) throw new Error('Client name is required.');
   if (![capital, pnl, winRate, trades].every(Number.isFinite)) throw new Error('Enter valid numeric values.');
+  if (curveText && (curve.length !== 30 || !curve.every(value => Number.isFinite(value) && value >= 0))) throw new Error('Capital curve must contain exactly 30 valid non-negative comma-separated points.');
   if (capital < 0 || winRate < 0 || winRate > 100 || trades < 0 || !Number.isInteger(trades)) {
     throw new Error('Check capital, win rate (0–100) and whole-number trades.');
   }
@@ -281,7 +436,8 @@ function readForm() {
     capital,
     pnl_today: pnl,
     win_rate: winRate,
-    trades
+    trades,
+    curve
   };
 }
 
@@ -378,6 +534,7 @@ async function openAdmin() {
   await verifyAdmin();
   $('loginView').classList.add('hidden');
   $('adminView').classList.remove('hidden');
+  await loadPaymentSettings();
   await loadClients();
 }
 
@@ -406,6 +563,9 @@ $('loginForm').addEventListener('submit', async event => {
   }
 });
 
+$('savePaymentBtn').addEventListener('click', savePaymentSettings);
+$('markVerifiedBtn').addEventListener('click', markPaymentVerified);
+$('autoCurveBtn').addEventListener('click', autoGenerateCurve);
 $('clientForm').addEventListener('submit', saveClient);
 $('newBtn').addEventListener('click', resetForm);
 $('copyBtn').addEventListener('click', rotateClientLink);
