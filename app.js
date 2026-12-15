@@ -299,6 +299,58 @@ function drawCurve(values) {
   });
 }
 
+function renderActivityLog() {
+  const entries = [
+    'Heartbeat received',
+    'Account monitoring refreshed',
+    'Performance display refreshed'
+  ];
+  return '<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">ILLUSTRATIVE</span></div>' +
+    '<p class="helper muted">Illustrative interface events only. No broker or exchange activity feed is connected.</p>' +
+    '<ul id="activityList" style="list-style:none;padding:0;margin:10px 0 0"></ul></section>';
+}
+
+function startActivityLog() {
+  const labels = [
+    'Heartbeat received',
+    'Account monitoring refreshed',
+    'Performance display refreshed'
+  ];
+  const list = document.getElementById('activityList');
+  if (!list) return;
+  const addLine = () => {
+    const item = document.createElement('li');
+    item.className = 'info-row small';
+    const time = new Date().toLocaleTimeString('en-IN');
+    item.textContent = time + ' · ' + labels[Math.floor(Math.random() * labels.length)] + ' · illustrative';
+    list.prepend(item);
+    while (list.children.length > 5) list.removeChild(list.lastElementChild);
+  };
+  addLine();
+  addLine();
+  addLine();
+  activityTimer = window.setInterval(addLine, 3200);
+}
+
+function renderAccountActions(client) {
+  const active = client.status === 'ACTIVE' && client.access === true;
+  const withdrawalMessage = 'Hello AlphaEdge support. I would like to request a withdrawal review. ID: ' +
+    client.id + ' | Ticket: ' + (client.ticket || 'N/A') + '. Please share the applicable process.';
+  const withdrawal = active
+    ? supportButton(withdrawalMessage, 'REQUEST WITHDRAWAL')
+    : '<button class="secondary-btn" type="button" disabled>Locked until day 8</button>';
+  return '<section class="panel"><div class="panel-head"><strong>WITHDRAWAL REQUEST</strong><span class="tag">ILLUSTRATIVE</span></div>' +
+    '<p class="muted small">Withdrawal requests are handled by support. This dashboard does not hold or transfer client funds.</p>' +
+    withdrawal + '</section>' +
+    '<section class="panel"><div class="panel-head"><strong>CAPITAL REQUEST</strong><span class="tag">PAYMENT FLOW</span></div>' +
+    '<p class="muted small">Choose a request amount. Any transfer must be independently confirmed by the recipient.</p>' +
+    '<div class="form-actions">' +
+    '<button class="secondary-btn" type="button" data-capital-request="2500">₹2,500</button>' +
+    '<button class="secondary-btn" type="button" data-capital-request="4500">₹4,500</button>' +
+    '<button class="secondary-btn" type="button" data-capital-request="7500">₹7,500</button>' +
+    '</div></section>';
+}
+
 function renderDashboard(client) {
   stopChart();
   const active = client.status === 'ACTIVE' && client.access === true;
@@ -335,11 +387,18 @@ function renderDashboard(client) {
       '<div class="info-row"><span class="muted">Joined</span><strong>' + esc(client.joined || '—') + '</strong></div>' +
       '<div class="info-row"><span class="muted">Last updated</span><strong>' + esc(updated) + '</strong></div>' +
     '</section>' +
-    '<section class="panel"><div class="panel-head"><strong>Recent activity</strong><span class="tag">ILLUSTRATIVE</span></div>' +
-      '<p class="muted small">No broker or trading activity feed is connected. Account metrics shown here are administrator-entered and not broker-verified.</p></section>' +
+    renderAccountActions(client) +
+    renderActivityLog() +
     '<div class="notice"><strong>Important:</strong> AlphaEdge AI displays illustrative account data entered by the administrator. It does not execute trades, hold funds, verify payments automatically, or show broker-verified returns.</div>';
 
   drawCurve(client.curve);
+  startActivityLog();
+  document.querySelectorAll('[data-capital-request]').forEach(button => {
+    button.addEventListener('click', () => {
+      const amount = Number(button.dataset.capitalRequest);
+      renderPayment(client, paymentSettings, amount, 'CAPITAL REQUEST');
+    });
+  });
 }
 
 async function loadClient() {
@@ -372,6 +431,11 @@ async function loadClient() {
 
     const client = payload.client;
     paymentSettings = payload.settings;
+    const localClaim = localPayment(client);
+    if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref) {
+      renderVerification(client, localClaim, Number(localClaim.amount) || 0);
+      return;
+    }
     if (client.access !== true || client.status !== 'ACTIVE') {
       renderPending(client, paymentSettings);
       return;
