@@ -27,7 +27,7 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 
 | Component | Responsibility |
 |---|---|
-| `index.html`, `app.js`, `style.css` | Client terminal, responsive visual layer, chart rendering, request forms and client-side states |
+| `index.html`, `app.js`, `style.css`, `charts.js` | Client terminal, monochrome responsive visual layer, vanilla-canvas market charts, request forms and client-side states |
 | `admin.html` | Supabase Auth admin sign-in, client management, private-link issuance/rotation, payment settings and request review |
 | `terms.html` | Public terms page; draft wording requires legal review before commercial use |
 | `vercel.json` | Clean routes and no-store cache headers |
@@ -135,7 +135,7 @@ No payment gateway, webhook, automatic payment verification, refund automation o
 - `/api/bars` provides allowlisted OHLCV bars from Binance (crypto) or Yahoo Finance (indices), with a 60-second in-process cache and per-instance IP rate limiting. Every response is marked `delayed: true`; provider data is not guaranteed real-time or suitable for execution.
 - If an upstream provider is unavailable or returns invalid data, the endpoint serves committed `data/bars/*.json` sample bars with `source: "fallback"`. These fallback bars are seeded illustrative data, not historical market records. API availability and provider terms/limits may change.
 - No trade execution, custody of funds, automated investment management, verified exchange feed, or automated payout exists in this release.
-- The bars endpoint is a data API only; it does not itself add a market chart to the client dashboard.
+- `charts.js` adds a vanilla-canvas candlestick terminal with a watchlist, 5m/15m/1h/1d timeframe controls, EMA 20 and VWAP overlays, mobile Chart/Watchlist/Stats tabs and a three-column desktop layout.\n- Market-chart timestamps are Unix seconds and are converted to milliseconds for JavaScript Date labels. Every chart is labelled `DELAYED · ILLUSTRATIVE`; if the bars API fails or returns a non-OK response, the client retries the committed symbol fixture directly. This remains sample/reference data, not verified market history or execution data.
 - No trade execution, custody of funds, automated investment management, market feed, or automated payout exists in this release.
 - The portal is an account-information and request-management interface.
 - Do not promise returns or present illustrative metrics as verified performance.
@@ -173,7 +173,7 @@ Triggers:
 - Daily schedule at 03:30 UTC (09:00 India time)
 
 Checks include:
-- Client JavaScript syntax.
+- Client JavaScript syntax.\n- Market chart renderer JavaScript syntax and required UI/data-fallback markers.\n- Monochrome design-token and chart-badge markers.
 - Bars API JavaScript syntax.
 - Admin inline JavaScript syntax.
 - Vercel route configuration, including `/api/bars`.
