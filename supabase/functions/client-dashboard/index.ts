@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
     return json(403, { error: "origin_not_allowed" }, origin);
   }
 
-  let payload: { id?: unknown; token?: unknown };
+  let payload: { id?: unknown; token?: unknown; action?: unknown; method?: unknown; ref?: unknown };
   try {
     payload = await req.json();
   } catch {
