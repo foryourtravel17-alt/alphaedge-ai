@@ -234,6 +234,7 @@ async function loadClients() {
     throw new Error(error.message || 'Could not load client records.');
   }
   clients = data || [];
+  if (clientRequests.length) renderClientRequests();
   $('sourceLabel').textContent = 'Live AlphaEdge Supabase database · ' + new Date().toLocaleString();
   renderRows();
   if (selectedId && clients.some(client => client.id === selectedId)) selectClient(selectedId);
