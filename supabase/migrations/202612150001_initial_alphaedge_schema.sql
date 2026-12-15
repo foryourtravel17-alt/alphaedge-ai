@@ -125,3 +125,29 @@ grant select, insert, update, delete on public.ae_clients to authenticated;
 
 -- This helper was already present in the new Supabase project; prevent public RPC execution.
 revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+
+
+-- Bootstrap the designated AlphaEdge administrator after Auth signup.
+create or replace function private.ae_handle_admin_signup()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if lower(coalesce(new.email, '')) = 'foryourtravel17@gmail.com' then
+    insert into public.ae_profiles (user_id, role, client_id)
+    values (new.id, 'admin', null)
+    on conflict (user_id) do update
+      set role = 'admin', client_id = null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.ae_handle_admin_signup() from public, anon, authenticated;
+
+drop trigger if exists ae_auth_user_admin_bootstrap on auth.users;
+create trigger ae_auth_user_admin_bootstrap
+after insert on auth.users
+for each row execute function private.ae_handle_admin_signup();
