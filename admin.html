@@ -1,20 +1,445 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0d12"><title>AlphaEdge AI — Admin</title><link rel="stylesheet" href="/style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
-<body><main class="admin-shell"><header class="topbar"><div class="brand"><div class="brand-mark">A</div><div><div class="brand-name">ALPHAEDGE AI</div><div class="brand-sub">ADMIN CONSOLE</div></div></div><span class="tag">LOCAL DEMO MODE</span></header>
-<section id="loginView" class="panel login-card"><div class="eyebrow">SECURE ADMIN ACCESS</div><h1 class="client-name">Admin sign in</h1><p class="muted small">Sign in with the authorized AlphaEdge administrator account.</p><div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" value="foryourtravel17@gmail.com" autocomplete="username"></div><div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" placeholder="Supabase Auth password" autocomplete="current-password"></div><button class="primary-btn" id="loginBtn">SIGN IN</button><p id="loginError" class="negative small"></p></section>
-<section id="adminView" class="hidden"><div class="admin-top"><div><div class="eyebrow">OPERATIONS</div><h1 class="client-name">Client management</h1><div class="muted small">Server JSON is read-only here. Export edits and redeploy to publish.</div></div><div class="admin-actions"><button class="secondary-btn" id="refreshBtn">REFRESH DATABASE</button><button class="secondary-btn" id="exportBtn">EXPORT JSON</button><button class="danger-btn" id="logoutBtn">LOG OUT</button></div></div>
-<div class="admin-grid"><section class="panel"><div class="eyebrow">CLIENT RECORD</div><strong id="formHeading">Select a client</strong><form id="clientForm"><div class="field"><label>Client ID</label><input id="clientId" readonly></div><div class="field"><label>Name</label><input id="clientName" required maxlength="80"></div><div class="field"><label>Phone</label><input id="clientPhone" required maxlength="20"></div><div class="inline-field"><div class="field"><label>Plan</label><select id="clientPlan"><option>STARTER</option><option>PRIME</option><option>ELITE</option><option>FUNDED</option></select></div><div class="field"><label>Status</label><select id="clientStatus"><option>AWAITING_PAYMENT</option><option>PENDING_VERIFY</option><option>ACTIVE</option><option>PAUSED</option></select></div></div><div class="inline-field"><div class="field"><label>Capital</label><input id="clientCapital" type="number" min="0" step=".01"></div><div class="field"><label>Today's P&amp;L</label><input id="clientPnl" type="number" step=".01"></div></div><div class="inline-field"><div class="field"><label>Win rate %</label><input id="clientWinRate" type="number" min="0" max="100" step=".1"></div><div class="field"><label>Trades</label><input id="clientTrades" type="number" min="0"></div></div><div class="field"><label><input id="clientAccess" type="checkbox" style="width:auto"> Grant dashboard access</label></div><div class="btn-row"><button class="primary-btn" type="submit">SAVE LOCAL EDIT</button><button class="secondary-btn" type="button" id="newBtn">NEW CLIENT</button><button class="secondary-btn" type="button" id="copyBtn">COPY CLIENT LINK</button></div></form><div class="divider"></div><div class="notice"><strong>Publish workflow:</strong> Save locally, export JSON, replace <span class="mono">data/clients.json</span> in GitHub, then redeploy.</div></section>
-<section class="panel"><div class="panel-head"><strong>Registered clients</strong><span id="clientCount" class="tag">0 CLIENTS</span></div><div class="table-wrap"><table class="client-table"><thead><tr><th>ID / Name</th><th>Plan</th><th>Status</th><th>Access</th></tr></thead><tbody id="clientRows"></tbody></table></div><div class="divider"></div><div class="eyebrow">DATA SOURCE</div><p id="sourceLabel" class="muted small">Waiting for database…</p></section></div></section></main><div id="toast" class="toast hidden"></div>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d12">
+<meta name="description" content="AlphaEdge AI secure administration">
+<title>AlphaEdge AI — Admin</title>
+<link rel="stylesheet" href="/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+.admin-status{display:inline-flex;align-items:center;gap:7px}
+.admin-status:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green)}
+.admin-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.field input[readonly]{opacity:.75}
+.client-table tr{cursor:pointer}
+.helper{font-size:11px;color:var(--muted);line-height:1.5}
+.success-text{color:var(--green)}
+.form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn-row button:disabled,.admin-actions button:disabled{opacity:.55;cursor:wait}
+.record-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:650px){.admin-shell{width:calc(100% - 18px);padding-top:15px}.admin-actions{width:100%}.admin-actions button{flex:1}.admin-grid{gap:10px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<main class="admin-shell">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">A</div><div><div class="brand-name">ALPHAEDGE AI</div><div class="brand-sub">ADMIN CONSOLE</div></div></div>
+    <span class="tag admin-status">SECURE DATABASE</span>
+  </header>
+
+  <section id="loginView" class="panel login-card">
+    <div class="eyebrow">RESTRICTED AREA</div>
+    <h1 class="client-name">Admin sign in</h1>
+    <p class="muted small">Sign in with the designated AlphaEdge administrator account.</p>
+    <form id="loginForm">
+      <div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" value="foryourtravel17@gmail.com" autocomplete="username" required></div>
+      <div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" placeholder="Your Supabase Auth password" autocomplete="current-password" required></div>
+      <button class="primary-btn" id="loginBtn" type="submit">SIGN IN</button>
+      <p id="loginError" class="negative small" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="adminView" class="hidden">
+    <div class="admin-top">
+      <div><div class="eyebrow">OPERATIONS</div><h1 class="client-name">Client management</h1><div class="muted small">Changes save directly to the AlphaEdge database.</div></div>
+      <div class="admin-actions">
+        <button class="secondary-btn" id="refreshBtn" type="button">REFRESH</button>
+        <button class="secondary-btn" id="exportBtn" type="button">EXPORT CSV</button>
+        <button class="danger-btn" id="logoutBtn" type="button">LOG OUT</button>
+      </div>
+    </div>
+
+    <div class="admin-grid">
+      <section class="panel">
+        <div class="record-meta"><div><div class="eyebrow">CLIENT RECORD</div><strong id="formHeading">New client</strong></div><span class="tag" id="formMode">NEW</span></div>
+        <form id="clientForm">
+          <div class="field"><label for="clientId">Client ID</label><input id="clientId" readonly></div>
+          <div class="field"><label for="clientName">Full name</label><input id="clientName" required maxlength="80" placeholder="Client name"></div>
+          <div class="field"><label for="clientPhone">Phone</label><input id="clientPhone" maxlength="20" placeholder="Phone number"></div>
+          <div class="inline-field">
+            <div class="field"><label for="clientPlan">Plan</label><select id="clientPlan"><option>STARTER</option><option>PRIME</option><option>ELITE</option><option>FUNDED</option></select></div>
+            <div class="field"><label for="clientStatus">Status</label><select id="clientStatus"><option>AWAITING_PAYMENT</option><option>PENDING_VERIFY</option><option>ACTIVE</option><option>PAUSED</option></select></div>
+          </div>
+          <div class="inline-field">
+            <div class="field"><label for="clientCapital">Account capital (USD)</label><input id="clientCapital" type="number" min="0" step=".01" value="0"></div>
+            <div class="field"><label for="clientPnl">Today's P&amp;L (USD)</label><input id="clientPnl" type="number" step=".01" value="0"></div>
+          </div>
+          <div class="inline-field">
+            <div class="field"><label for="clientWinRate">Win rate %</label><input id="clientWinRate" type="number" min="0" max="100" step=".1" value="0"></div>
+            <div class="field"><label for="clientTrades">Total trades</label><input id="clientTrades" type="number" min="0" step="1" value="0"></div>
+          </div>
+          <div class="field"><label><input id="clientAccess" type="checkbox" style="width:auto"> Grant dashboard access</label></div>
+          <p class="helper">Access is granted only when the client status is ACTIVE. Metrics entered here are administrative records, not broker-verified trading results.</p>
+          <div class="form-actions">
+            <button class="primary-btn" id="saveBtn" type="submit">SAVE TO DATABASE</button>
+            <button class="secondary-btn" id="newBtn" type="button">NEW CLIENT</button>
+            <button class="secondary-btn" id="copyBtn" type="button">GENERATE / COPY LINK</button>
+          </div>
+        </form>
+        <div class="divider"></div>
+        <div class="notice"><strong>Secure link:</strong> Client access tokens are stored as SHA-256 hashes. Use Generate / Copy Link to issue or rotate a client's private link. Keep the copied link private.</div>
+        <p id="formMessage" class="helper" aria-live="polite"></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><strong>Registered clients</strong><span id="clientCount" class="tag">0 CLIENTS</span></div>
+        <div class="field"><label for="clientSearch">SEARCH CLIENTS</label><input id="clientSearch" type="search" placeholder="Search name, ID, phone or plan"></div>
+        <div class="table-wrap">
+          <table class="client-table"><thead><tr><th>ID / Name</th><th>Plan</th><th>Status</th><th>Access</th></tr></thead><tbody id="clientRows"><tr><td colspan="4" class="empty-state">Loading clients…</td></tr></tbody></table>
+        </div>
+        <div class="divider"></div>
+        <div class="eyebrow">DATA SOURCE</div><p id="sourceLabel" class="muted small">Connecting to AlphaEdge database…</p>
+      </section>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
 <script>
-(()=>{'use strict';const DB_KEY='ae_db',SUPABASE_URL='https://qyeugkptuslyygadwiho.supabase.co',SUPABASE_KEY='sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC',sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);let clients=[],selectedId=null,source='server';const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function toast(s){const e=$('toast');e.textContent=s;e.classList.remove('hidden');setTimeout(()=>e.classList.add('hidden'),2400)}function readCache(){try{const v=localStorage.getItem(DB_KEY);return v?JSON.parse(v):null}catch(e){return null}}
-async function loadDatabase(){try{const r=await fetch('/data/clients.json',{cache:'no-store'});if(!r.ok)throw Error('Server returned '+r.status);const data=await r.json();if(!Array.isArray(data))throw Error('Invalid client database');clients=data;source='server';try{localStorage.setItem(DB_KEY,JSON.stringify(clients))}catch(e){console.warn('Cache write failed',e)}return}catch(e){console.warn('Server database unavailable',e);const cached=readCache();if(Array.isArray(cached)){clients=cached;source='offline cache';return}throw Error('Server unavailable and no valid offline database exists')}}
-function renderRows(){$('clientRows').innerHTML=clients.map(c=>'<tr data-id="'+esc(c.id)+'" class="'+(c.id===selectedId?'selected':'')+'"><td><strong>'+esc(c.id)+'</strong><br><span class="muted">'+esc(c.name)+'</span></td><td>'+esc(c.plan)+'</td><td>'+esc(String(c.status).replaceAll('_',' '))+'</td><td>'+(c.access?'YES':'NO')+'</td></tr>').join('')||'<tr><td colspan="4" class="empty-state">No client records</td></tr>';$('clientCount').textContent=clients.length+' CLIENTS';$('sourceLabel').textContent='Loaded from '+source+'. Local edits are not automatically written to GitHub.';document.querySelectorAll('#clientRows tr[data-id]').forEach(r=>r.addEventListener('click',()=>selectClient(r.dataset.id)))}
-function selectClient(id){const c=clients.find(x=>x.id===id);if(!c)return;selectedId=id;$('formHeading').textContent=c.name;$('clientId').value=c.id;$('clientName').value=c.name||'';$('clientPhone').value=c.phone||'';$('clientPlan').value=c.plan||'STARTER';$('clientStatus').value=c.status||'AWAITING_PAYMENT';$('clientCapital').value=Number(c.capital)||0;$('clientPnl').value=Number(c.pnlToday)||0;$('clientWinRate').value=Number(c.winRate)||0;$('clientTrades').value=Number(c.trades)||0;$('clientAccess').checked=!!c.access;renderRows()}
-function resetForm() {selectedId=null;$('formHeading').textContent='New client';['clientId','clientName','clientPhone','clientCapital','clientPnl','clientWinRate','clientTrades'].forEach(id=>$(id).value='');$('clientPlan').value='STARTER';$('clientStatus').value='AWAITING_PAYMENT';$('clientAccess').checked=false;renderRows()}
-function saveLocal(){const id=$('clientId').value.trim(),c=clients.find(x=>x.id===id);if(!c){toast('Create a client record first.');return}Object.assign(c,{name:$('clientName').value.trim(),phone:$('clientPhone').value.trim(),plan:$('clientPlan').value,status:$('clientStatus').value,capital:Number($('clientCapital').value)||0,pnlToday:Number($('clientPnl').value)||0,winRate:Math.min(100,Math.max(0,Number($('clientWinRate').value)||0)),trades:Math.max(0,Math.floor(Number($('clientTrades').value)||0)),access:$('clientAccess').checked});try{localStorage.setItem(DB_KEY,JSON.stringify(clients));source='local working copy'}catch(e){toast('Could not save local cache');return}renderRows();selectClient(id);toast('Saved to this browser only.')}
-function createClient(){const id='CL-'+Math.floor(1000+Math.random()*9000),token=crypto.randomUUID?crypto.randomUUID().replaceAll('-','').slice(0,16):Math.random().toString(36).slice(2);clients.push({id,token,name:'New Client',phone:'',plan:'STARTER',access:false,capital:0,status:'AWAITING_PAYMENT',winRate:0,trades:0,pnlToday:0,joined:new Date().toISOString().slice(0,10),ticket:'AE-TK-'+id.slice(-4),curve:[]});try{localStorage.setItem(DB_KEY,JSON.stringify(clients));source='local working copy'}catch(e){}selectClient(id);$('clientName').focus()}
-function exportJson(){const blob=new Blob([JSON.stringify(clients,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='clients.json';a.click();URL.revokeObjectURL(url);toast('clients.json exported')}
-async function refresh(){if(!confirm('Server se reload karega, local edits chale jaayenge.'))return;try{await loadDatabase();resetForm();toast('Server database reloaded')}catch(e){toast(e.message)}}
-async function signIn(){ $('loginError').textContent=''; const email=$('adminEmail').value.trim().toLowerCase(),password=$('adminPassword').value; if(email!=='foryourtravel17@gmail.com'){ $('loginError').textContent='This email is not the designated AlphaEdge admin.'; return; } if(!password){ $('loginError').textContent='Enter your password.'; return; } $('loginBtn').disabled=true; $('loginBtn').textContent='VERIFYING…'; try{ const {data,error}=await sb.auth.signInWithPassword({email,password}); if(error)throw error; const {data:profile,error:profileError}=await sb.from('ae_profiles').select('role').eq('user_id',data.user.id).single(); if(profileError||profile?.role!=='admin'){ await sb.auth.signOut(); throw new Error('This account is not authorized as AlphaEdge admin.'); } $('loginView').classList.add('hidden'); $('adminView').classList.remove('hidden'); start(); }catch(e){ $('loginError').textContent=e.message||'Sign in failed.'; }finally{ $('loginBtn').disabled=false; $('loginBtn').textContent='SIGN IN'; } } $('loginBtn').onclick=signIn; $('adminPassword').onkeydown=e=>{if(e.key==='Enter')signIn()}; $('logoutBtn').onclick=async()=>{await sb.auth.signOut();$('adminView').classList.add('hidden');$('loginView').classList.remove('hidden');$('adminPassword').value=''};$('clientForm').onsubmit=e=>{e.preventDefault();saveLocal()};$('newBtn').onclick=createClient;$('exportBtn').onclick=exportJson;$('refreshBtn').onclick=refresh;$('copyBtn').onclick=()=>{const c=clients.find(x=>x.id===selectedId);if(!c)return toast('Select a client first');const url=location.origin+'/d?id='+encodeURIComponent(c.id)+'&t='+encodeURIComponent(c.token);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>toast('Client link copied')).catch(()=>prompt('Copy client link:',url));else prompt('Copy client link:',url)};
-async function start(){try{await loadDatabase();renderRows();if(clients.length)selectClient(clients[0].id)}catch(e){$('sourceLabel').textContent=e.message;toast(e.message)}}})();
-</script></body></html>
+(() => {
+'use strict';
+
+const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
+const ADMIN_EMAIL = 'foryourtravel17@gmail.com';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+
+let clients = [];
+let selectedId = null;
+let busy = false;
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]));
+
+function toast(message) {
+  const node = $('toast');
+  node.textContent = message;
+  node.classList.remove('hidden');
+  window.setTimeout(() => node.classList.add('hidden'), 2800);
+}
+function setMessage(message, success = false) {
+  $('formMessage').textContent = message;
+  $('formMessage').className = 'helper ' + (success ? 'success-text' : 'negative');
+}
+function setBusy(value) {
+  busy = value;
+  ['saveBtn','newBtn','copyBtn','refreshBtn','exportBtn','logoutBtn'].forEach(id => {
+    if ($(id)) $(id).disabled = value;
+  });
+}
+
+function randomHex(bytes = 32) {
+  const data = new Uint8Array(bytes);
+  crypto.getRandomValues(data);
+  return Array.from(data, b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sha256Hex(value) {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+function newClientId() {
+  return 'CL-' + randomHex(5).toUpperCase();
+}
+function copyText(value) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(value).then(() => true).catch(() => {
+      window.prompt('Copy this private client link:', value);
+      return false;
+    });
+  }
+  window.prompt('Copy this private client link:', value);
+  return Promise.resolve(false);
+}
+function clientLink(id, token) {
+  return location.origin + '/d?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token);
+}
+
+async function verifyAdmin() {
+  const { data: userData, error: userError } = await sb.auth.getUser();
+  if (userError || !userData.user) throw new Error('Please sign in again.');
+  if ((userData.user.email || '').toLowerCase() !== ADMIN_EMAIL) {
+    throw new Error('This account is not the designated AlphaEdge admin.');
+  }
+  const { data: profile, error: profileError } = await sb
+    .from('ae_profiles')
+    .select('role')
+    .eq('user_id', userData.user.id)
+    .single();
+  if (profileError || !profile || profile.role !== 'admin') {
+    throw new Error('This account does not have AlphaEdge admin permissions.');
+  }
+  return userData.user;
+}
+
+async function loadClients() {
+  const { data, error } = await sb
+    .from('ae_clients')
+    .select('id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,created_at')
+    .order('created_at', { ascending: false });
+  if (error) {
+    if (error.code === 'PGRST106' || error.code === 'PGRST205' || error.code === 'PGRST202') {
+      throw new Error('AlphaEdge table is not exposed to the Data API. Check Supabase Data API settings.');
+    }
+    throw new Error(error.message || 'Could not load client records.');
+  }
+  clients = data || [];
+  $('sourceLabel').textContent = 'Live AlphaEdge Supabase database · ' + new Date().toLocaleString();
+  renderRows();
+  if (selectedId && clients.some(client => client.id === selectedId)) selectClient(selectedId);
+  else if (clients.length) selectClient(clients[0].id);
+  else resetForm();
+}
+
+function renderRows() {
+  const term = $('clientSearch').value.trim().toLowerCase();
+  const filtered = clients.filter(client =>
+    [client.id, client.name, client.phone, client.plan, client.status]
+      .some(value => String(value ?? '').toLowerCase().includes(term))
+  );
+  $('clientRows').innerHTML = filtered.map(client =>
+    '<tr data-id="' + esc(client.id) + '" class="' + (client.id === selectedId ? 'selected' : '') + '">' +
+      '<td><strong>' + esc(client.id) + '</strong><br><span class="muted">' + esc(client.name) + '</span></td>' +
+      '<td>' + esc(client.plan) + '</td>' +
+      '<td>' + esc(String(client.status).replaceAll('_', ' ')) + '</td>' +
+      '<td>' + (client.access ? '<span class="positive">YES</span>' : '<span class="muted">NO</span>') + '</td>' +
+    '</tr>'
+  ).join('') || '<tr><td colspan="4" class="empty-state">No matching client records</td></tr>';
+
+  $('clientCount').textContent = clients.length + ' CLIENTS';
+  document.querySelectorAll('#clientRows tr[data-id]').forEach(row => {
+    row.addEventListener('click', () => selectClient(row.dataset.id));
+  });
+}
+
+function selectClient(id) {
+  const client = clients.find(item => item.id === id);
+  if (!client) return;
+  selectedId = id;
+  $('formHeading').textContent = client.name;
+  $('formMode').textContent = 'EDIT';
+  $('clientId').value = client.id;
+  $('clientName').value = client.name || '';
+  $('clientPhone').value = client.phone || '';
+  $('clientPlan').value = client.plan || 'STARTER';
+  $('clientStatus').value = client.status || 'AWAITING_PAYMENT';
+  $('clientCapital').value = Number(client.capital) || 0;
+  $('clientPnl').value = Number(client.pnl_today) || 0;
+  $('clientWinRate').value = Number(client.win_rate) || 0;
+  $('clientTrades').value = Number(client.trades) || 0;
+  $('clientAccess').checked = !!client.access;
+  setMessage('Editing a saved database record.');
+  renderRows();
+}
+
+function resetForm() {
+  selectedId = null;
+  $('formHeading').textContent = 'New client';
+  $('formMode').textContent = 'NEW';
+  $('clientId').value = newClientId();
+  $('clientName').value = '';
+  $('clientPhone').value = '';
+  $('clientPlan').value = 'STARTER';
+  $('clientStatus').value = 'AWAITING_PAYMENT';
+  $('clientCapital').value = '0';
+  $('clientPnl').value = '0';
+  $('clientWinRate').value = '0';
+  $('clientTrades').value = '0';
+  $('clientAccess').checked = false;
+  setMessage('New record. Save it to create this client in the database.');
+  renderRows();
+}
+
+function readForm() {
+  const name = $('clientName').value.trim();
+  const status = $('clientStatus').value;
+  const access = $('clientAccess').checked;
+  const capital = Number($('clientCapital').value);
+  const pnl = Number($('clientPnl').value);
+  const winRate = Number($('clientWinRate').value);
+  const trades = Number($('clientTrades').value);
+
+  if (!name) throw new Error('Client name is required.');
+  if (![capital, pnl, winRate, trades].every(Number.isFinite)) throw new Error('Enter valid numeric values.');
+  if (capital < 0 || winRate < 0 || winRate > 100 || trades < 0 || !Number.isInteger(trades)) {
+    throw new Error('Check capital, win rate (0–100) and whole-number trades.');
+  }
+  if (access && status !== 'ACTIVE') throw new Error('Set status to ACTIVE before granting dashboard access.');
+
+  return {
+    name,
+    phone: $('clientPhone').value.trim() || null,
+    plan: $('clientPlan').value,
+    status,
+    access,
+    capital,
+    pnl_today: pnl,
+    win_rate: winRate,
+    trades
+  };
+}
+
+async function saveClient(event) {
+  event.preventDefault();
+  if (busy) return;
+  setBusy(true);
+  try {
+    await verifyAdmin();
+    const values = readForm();
+    if (selectedId) {
+      const { data, error } = await sb.from('ae_clients')
+        .update(values).eq('id', selectedId)
+        .select('id').single();
+      if (error) throw error;
+      await loadClients();
+      selectClient(data.id);
+      toast('Client updated in database.');
+    } else {
+      const id = $('clientId').value.trim();
+      if (!/^CL-[A-Z0-9-]{3,40}$/i.test(id)) throw new Error('Invalid client ID.');
+      const token = randomHex(32);
+      const tokenHash = await sha256Hex(token);
+      const suffix = id.slice(-8);
+      const payload = {
+        id,
+        ...values,
+        ticket: 'AE-TK-' + suffix,
+        joined: new Date().toISOString().slice(0, 10),
+        curve: [],
+        access_token_hash: tokenHash
+      };
+      const { data, error } = await sb.from('ae_clients')
+        .insert(payload).select('id').single();
+      if (error) throw error;
+      await loadClients();
+      selectClient(data.id);
+      const link = clientLink(data.id, token);
+      await copyText(link);
+      setMessage('Client created. A private one-time access link was generated; keep it safe.', true);
+      toast('Client created. Private link copied or shown.');
+    }
+  } catch (error) {
+    console.error(error);
+    setMessage(error.message || 'Could not save client.');
+    toast(error.message || 'Database save failed.');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function rotateClientLink() {
+  if (busy) return;
+  if (!selectedId) {
+    toast('Save the new client first.');
+    return;
+  }
+  setBusy(true);
+  try {
+    await verifyAdmin();
+    const token = randomHex(32);
+    const tokenHash = await sha256Hex(token);
+    const { error } = await sb.from('ae_clients')
+      .update({ access_token_hash: tokenHash })
+      .eq('id', selectedId);
+    if (error) throw error;
+    const link = clientLink(selectedId, token);
+    await copyText(link);
+    toast('New private link generated. Previous link is now invalid.');
+    setMessage('Access link rotated. The new link was copied or displayed once.', true);
+  } catch (error) {
+    setMessage(error.message || 'Could not generate client link.');
+    toast(error.message || 'Link generation failed.');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function exportCsv() {
+  const headers = ['id','name','phone','plan','status','access','capital','pnl_today','win_rate','trades','joined','ticket'];
+  const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+  const csv = [headers.join(','), ...clients.map(client => headers.map(key => quote(client[key])).join(','))].join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'alphaedge-clients.csv';
+  anchor.click();
+  URL.revokeObjectURL(url);
+  toast('Client list exported. No access tokens included.');
+}
+
+async function openAdmin() {
+  await verifyAdmin();
+  $('loginView').classList.add('hidden');
+  $('adminView').classList.remove('hidden');
+  await loadClients();
+}
+
+$('loginForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (busy) return;
+  $('loginError').textContent = '';
+  const email = $('adminEmail').value.trim().toLowerCase();
+  const password = $('adminPassword').value;
+  if (email !== ADMIN_EMAIL) {
+    $('loginError').textContent = 'Use the designated AlphaEdge admin email.';
+    return;
+  }
+  setBusy(true);
+  $('loginBtn').textContent = 'VERIFYING…';
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await openAdmin();
+  } catch (error) {
+    await sb.auth.signOut();
+    $('loginError').textContent = error.message || 'Sign in failed.';
+  } finally {
+    setBusy(false);
+    $('loginBtn').textContent = 'SIGN IN';
+  }
+});
+
+$('clientForm').addEventListener('submit', saveClient);
+$('newBtn').addEventListener('click', resetForm);
+$('copyBtn').addEventListener('click', rotateClientLink);
+$('refreshBtn').addEventListener('click', async () => {
+  if (busy) return;
+  setBusy(true);
+  try { await verifyAdmin(); await loadClients(); toast('Database refreshed.'); }
+  catch (error) { toast(error.message || 'Refresh failed.'); }
+  finally { setBusy(false); }
+});
+$('exportBtn').addEventListener('click', exportCsv);
+$('logoutBtn').addEventListener('click', async () => {
+  await sb.auth.signOut();
+  $('adminView').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  $('adminPassword').value = '';
+  toast('Signed out.');
+});
+$('clientSearch').addEventListener('input', renderRows);
+
+(async function init() {
+  try {
+    const { data } = await sb.auth.getSession();
+    if (data.session) {
+      try { await openAdmin(); }
+      catch (error) {
+        await sb.auth.signOut();
+        $('loginError').textContent = error.message || 'Please sign in again.';
+      }
+    }
+  } catch (error) {
+    $('loginError').textContent = 'Could not initialize secure login. Reload this page.';
+  }
+})();
+})();
+</script>
+</body>
+</html>
