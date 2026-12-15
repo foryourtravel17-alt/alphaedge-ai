@@ -438,7 +438,9 @@ function renderDashboard(client) {
       '<path d="M8 150 L48 133 L82 143 L118 96 L151 112 L190 73 L224 90 L260 43 L296 59 L348 17 L348 184 L8 184Z" fill="url(#edgeFill)"/>' +
       '<path d="M8 150 L48 133 L82 143 L118 96 L151 112 L190 73 L224 90 L260 43 L296 59 L348 17" fill="none" stroke="url(#edgeLine)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<g stroke="#5ce1c0" stroke-width="2" opacity=".85"><path d="M48 112v42m-7-28h14M91 101v51m-7-31h14M145 76v55m-7-36h14M202 53v54m-7-35h14M274 24v61m-7-38h14"/></g>' +
-      '<g fill="#9ab4ca" opacity=".18"><path d="M8 45H350M8 90H350M8 135H350M8 180H350"/></g></svg>' +
+      '<g fill="#9ab4ca" opacity=".18"><path d="M8 45H350M8 90H350M8 135H350M8 180H350"/></g>' +
+      '<g class="candle-set" stroke-linecap="round"><path d="M28 92v44m-6-30h12v17H22zM66 65v54m-6-37h12v18H60zM104 78v48m-6-31h12v18H98zM164 45v62m-6-42h12v22h-12zM238 36v57m-6-38h12v20h-12zM320 10v62m-6-40h12v22h-12z" stroke="#6ee7c7" stroke-width="2" fill="rgba(83,220,184,.2)"/></g>' +
+      '<circle class="chart-beacon" cx="348" cy="17" r="5" fill="#a3ffe6"/><circle class="chart-beacon-halo" cx="348" cy="17" r="12" fill="none" stroke="#5ce1c0" stroke-width="1.5"/></svg>' +
       '<div class="art-caption">ALPHAEDGE <span>LIVE EXPERIENCE</span></div></div></section>' +
     '<section class="terminal-section-head"><div><div class="eyebrow">ALPHAEDGE SIGNATURE</div><h2>Your portfolio at a glance</h2></div><span class="terminal-data-note">PRECISION • PERFORMANCE • PROGRESS</span></section>' +
     '<section class="panel account-hero">' +
