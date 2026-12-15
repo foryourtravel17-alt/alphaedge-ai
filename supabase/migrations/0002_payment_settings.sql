@@ -1,4 +1,4 @@
--- FILE: supabase/migrations/0002_payment_settings.sql
+-- // FILE: supabase/migrations/0002_payment_settings.sql
 create table if not exists public.ae_settings (
   id smallint primary key default 1,
   payments_enabled boolean not null default false,
