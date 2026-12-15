@@ -274,6 +274,11 @@ async function savePaymentSettings() {
 
     const prices = ['settingStarter','settingPrime','settingElite','settingCapital'].map(id => Number($(id).value));
     if (!prices.every(value => Number.isInteger(value) && value > 0)) throw new Error('All payment prices must be positive whole rupee amounts.');
+    if ($('paymentsEnabled').checked) {
+      if (!$('settingUpiId').value.trim()) throw new Error('Enter the UPI ID before enabling payments.');
+      if (!$('settingUsdtAddress').value.trim()) throw new Error('Enter the USDT address before enabling payments.');
+      if ($('settingUsdtNetwork').value.trim().toUpperCase() !== 'TRC-20') throw new Error('Only TRC-20 is supported for USDT payments.');
+    }
     const values = {
       payments_enabled: $('paymentsEnabled').checked,
       upi_id: $('settingUpiId').value.trim() || null,
@@ -468,7 +473,6 @@ async function saveClient(event) {
         ...values,
         ticket: 'AE-TK-' + suffix,
         joined: new Date().toISOString().slice(0, 10),
-        curve: [],
         access_token_hash: tokenHash
       };
       const { data, error } = await sb.from('ae_clients')
