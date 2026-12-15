@@ -320,22 +320,65 @@ function drawCurve(values) {
 
 function renderAccountActions(client) {
   const active = client.status === 'ACTIVE' && client.access === true;
-  const withdrawalMessage = 'Hello AlphaEdge support. I would like to request a withdrawal review. Client: ' +
-    client.name + ' | Ticket: ' + (client.ticket || 'N/A') + '. Please share the applicable process.';
-  const withdrawal = active
-    ? supportButton(withdrawalMessage, 'REQUEST WITHDRAWAL')
-    : '<button class="secondary-btn" type="button" disabled>ACCESS REQUIRED</button>';
-
-  return '<section class="panel"><div class="panel-head"><strong>WITHDRAWAL REQUEST</strong></div>' +
-    '<p class="muted small">Send a withdrawal review request to AlphaEdge support.</p>' +
-    withdrawal + '</section>' +
-    '<section class="panel"><div class="panel-head"><strong>CAPITAL REQUEST</strong><span class="tag">REQUEST AMOUNT</span></div>' +
-    '<p class="muted small">Choose the amount you would like to request.</p>' +
+  const lock = active ? '' : 'disabled';
+  return '<section class="panel"><div class="panel-head"><strong>WITHDRAWAL REQUEST</strong><span class="tag">DIRECT REQUEST</span></div>' +
+    '<p class="muted small">Enter the amount you would like to request. Your request will be sent to AlphaEdge for review.</p>' +
+    '<form id="withdrawalRequestForm">' +
+    '<div class="field"><label for="withdrawalAmount">Withdrawal amount (₹)</label>' +
+    '<input id="withdrawalAmount" type="number" inputmode="numeric" min="1" max="100000000" step="1" required placeholder="Enter amount in rupees" ' + lock + '></div>' +
+    '<button class="primary-btn" id="withdrawalSubmitBtn" type="submit" ' + lock + '>SUBMIT WITHDRAWAL REQUEST</button>' +
+    '<p id="withdrawalRequestMessage" class="helper" aria-live="polite"></p></form></section>' +
+    '<section class="panel"><div class="panel-head"><strong>CAPITAL REQUEST</strong><span class="tag">CUSTOM AMOUNT</span></div>' +
+    '<p class="muted small">Choose a suggested amount or enter a custom amount in rupees.</p>' +
     '<div class="form-actions">' +
-    '<button class="secondary-btn" type="button" data-capital-request="2500" ' + (active ? '' : 'disabled') + '>₹2,500</button>' +
-    '<button class="secondary-btn" type="button" data-capital-request="4500" ' + (active ? '' : 'disabled') + '>₹4,500</button>' +
-    '<button class="secondary-btn" type="button" data-capital-request="7500" ' + (active ? '' : 'disabled') + '>₹7,500</button>' +
-    '</div></section>';
+    '<button class="secondary-btn" type="button" data-capital-preset="2500" ' + lock + '>₹2,500</button>' +
+    '<button class="secondary-btn" type="button" data-capital-preset="4500" ' + lock + '>₹4,500</button>' +
+    '<button class="secondary-btn" type="button" data-capital-preset="7500" ' + lock + '>₹7,500</button>' +
+    '</div>' +
+    '<form id="capitalRequestForm">' +
+    '<div class="field"><label for="capitalRequestAmount">Custom capital amount (₹)</label>' +
+    '<input id="capitalRequestAmount" type="number" inputmode="numeric" min="1" max="100000000" step="1" required placeholder="Enter any amount in rupees" ' + lock + '></div>' +
+    '<button class="primary-btn" id="capitalSubmitBtn" type="submit" ' + lock + '>SUBMIT CAPITAL REQUEST</button>' +
+    '<p id="capitalRequestMessage" class="helper" aria-live="polite"></p></form></section>';
+}
+
+async function submitClientRequest(requestType, rawAmount, button, messageNode) {
+  const amount = Number(rawAmount);
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) {
+    messageNode.textContent = 'Enter a whole-rupee amount between ₹1 and ₹10,00,00,000.';
+    messageNode.className = 'helper negative';
+    return;
+  }
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = 'SUBMITTING…';
+  messageNode.textContent = '';
+  try {
+    const response = await fetch(FUNCTION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      cache: 'no-store',
+      body: JSON.stringify({
+        id: clientId, token, action: 'submit_request',
+        request_type: requestType, amount
+      })
+    });
+    let result = {};
+    try { result = await response.json(); } catch (_) {}
+    if (!response.ok || !result.request || !result.request.id) {
+      throw new Error(result.error === 'account_not_active'
+        ? 'Your account is not active for requests.'
+        : (result.error || 'Could not submit your request. Please retry.'));
+    }
+    messageNode.textContent = 'Request submitted successfully. Reference: ' + result.request.id;
+    messageNode.className = 'helper success-text';
+    button.textContent = 'REQUEST SUBMITTED';
+  } catch (error) {
+    messageNode.textContent = error.message || 'Request submission failed. Please retry.';
+    messageNode.className = 'helper negative';
+    button.textContent = originalLabel;
+    button.disabled = false;
+  }
 }
 
 function renderDashboard(client) {
@@ -366,15 +409,21 @@ function renderDashboard(client) {
     '<p class="helper muted" style="text-align:center;padding:4px 10px">Performance figures reflect account records maintained by AlphaEdge. Live broker synchronization is not connected.</p>';
 
   drawCurve(client.curve);
-  document.querySelectorAll('[data-capital-request]').forEach(button => {
+  document.querySelectorAll('[data-capital-preset]').forEach(button => {
     button.addEventListener('click', () => {
-      const amount = Number(button.dataset.capitalRequest);
-      if (!paymentSettings || paymentSettings.payments_enabled !== true) {
-        renderContactPayment(client);
-        return;
-      }
-      renderPayment(client, paymentSettings, amount, 'CAPITAL REQUEST');
+      const input = document.getElementById('capitalRequestAmount');
+      if (input) input.value = button.dataset.capitalPreset;
     });
+  });
+  document.getElementById('withdrawalRequestForm').addEventListener('submit', event => {
+    event.preventDefault();
+    submitClientRequest('WITHDRAWAL', document.getElementById('withdrawalAmount').value,
+      document.getElementById('withdrawalSubmitBtn'), document.getElementById('withdrawalRequestMessage'));
+  });
+  document.getElementById('capitalRequestForm').addEventListener('submit', event => {
+    event.preventDefault();
+    submitClientRequest('CAPITAL', document.getElementById('capitalRequestAmount').value,
+      document.getElementById('capitalSubmitBtn'), document.getElementById('capitalRequestMessage'));
   });
 }
 
