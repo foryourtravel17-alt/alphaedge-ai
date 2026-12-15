@@ -166,7 +166,6 @@ async function loadClient() {
       headers: {
         'Content-Type': 'application/json',
         'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_KEY
       },
       cache: 'no-store',
       body: JSON.stringify({ id: clientId, token })
