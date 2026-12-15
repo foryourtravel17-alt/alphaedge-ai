@@ -31,7 +31,10 @@ jobs:
         run: node --check api/bars.js
 
       - name: Check canvas chart renderer syntax
-        run: node --check charts.js\n\n      - name: Check historical replay syntax\n        run: node --check drill.js
+        run: node --check charts.js
+
+      - name: Check historical replay syntax
+        run: node --check drill.js
 
       - name: Check chart renderer requirements
         run: |
@@ -43,7 +46,13 @@ jobs:
           grep -q 'aeVwap' charts.js
           grep -q '/data/bars/' charts.js
           grep -q 'includeFiles' vercel.json
-          grep -q '/charts.js' index.html\n          grep -q 'DELAYED · ILLUSTRATIVE · FALLBACK' drill.html\n          grep -q 'drillPrev' drill.js\n          grep -q 'drillNext' drill.js\n          grep -q 'drillEntry' drill.js\n          grep -q 'drillStop' drill.js\n          grep -q 'drillTarget' drill.js
+          grep -q '/charts.js' index.html
+          grep -q 'DELAYED · ILLUSTRATIVE · FALLBACK' drill.html
+          grep -q 'drillPrev' drill.js
+          grep -q 'drillNext' drill.js
+          grep -q 'drillEntry' drill.js
+          grep -q 'drillStop' drill.js
+          grep -q 'drillTarget' drill.js
           grep -q -- '--bg:#0a0a0c' style.css
           grep -q -- '--surface:#131316' style.css
           grep -q -- '--border:#26262c' style.css
