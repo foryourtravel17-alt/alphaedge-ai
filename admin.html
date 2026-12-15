@@ -463,27 +463,53 @@ async function saveClient(event) {
       selectClient(data.id);
       toast('Client updated in database.');
     } else {
-      const id = $('clientId').value.trim();
+      let id = $('clientId').value.trim();
       if (!/^CL-[A-Z0-9-]{3,40}$/i.test(id)) throw new Error('Invalid client ID.');
-      const token = randomHex(32);
-      const tokenHash = await sha256Hex(token);
-      const suffix = id.slice(-8);
-      const payload = {
-        id,
-        ...values,
-        ticket: 'AE-TK-' + suffix,
-        joined: new Date().toISOString().slice(0, 10),
-        access_token_hash: tokenHash
-      };
-      const { data, error } = await sb.from('ae_clients')
-        .insert(payload).select('id').single();
-      if (error) throw error;
-      await loadClients();
-      selectClient(data.id);
+
+      // Retry with a fresh ID if this form ID already exists (for example,
+      // after an earlier insert committed but its browser response was interrupted).
+      let data = null;
+      let token = '';
+      let lastError = null;
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (attempt > 0) {
+          id = newClientId();
+          $('clientId').value = id;
+        }
+        token = randomHex(32);
+        const tokenHash = await sha256Hex(token);
+        const suffix = id.slice(-8);
+        const payload = {
+          id,
+          ...values,
+          ticket: 'AE-TK-' + suffix,
+          joined: new Date().toISOString().slice(0, 10),
+          access_token_hash: tokenHash
+        };
+        const result = await sb.from('ae_clients')
+          .insert(payload).select('id').single();
+        if (!result.error) {
+          data = result.data;
+          break;
+        }
+        lastError = result.error;
+        if (result.error.code !== '23505') throw result.error;
+      }
+      if (!data) throw lastError || new Error('Could not allocate a unique client ID.');
+
+      // The insert is committed. Do not let a list-refresh failure cause a resubmit.
+      selectedId = data.id;
       const link = clientLink(data.id, token);
       await copyText(link);
       setMessage('Client created. A private one-time access link was generated; keep it safe.', true);
       toast('Client created. Private link copied or shown.');
+      try {
+        await loadClients();
+        selectClient(data.id);
+      } catch (refreshError) {
+        $('sourceLabel').textContent = 'Client saved; list refresh failed: ' + (refreshError.message || 'Unknown error');
+        setMessage('Client was saved successfully. Refresh the client list to view it. ' + (refreshError.message || ''), true);
+      }
     }
   } catch (error) {
     console.error(error);
