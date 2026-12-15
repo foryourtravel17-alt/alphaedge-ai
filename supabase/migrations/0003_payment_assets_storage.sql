@@ -1,4 +1,4 @@
--- FILE: supabase/migrations/0003_payment_assets_storage.sql
+-- // FILE: supabase/migrations/0003_payment_assets_storage.sql
 insert into storage.buckets (id, name, public)
 values ('payment-assets', 'payment-assets', true)
 on conflict (id) do update set public = true;
