@@ -1,22 +1,41 @@
 # AlphaEdge AI
 
-Mobile-first static client dashboard and local admin console built with plain HTML, CSS and JavaScript.
+AlphaEdge AI is a mobile-first client dashboard and admin console built with plain HTML, CSS, and JavaScript. The frontend is hosted on Vercel; client records, access control, and admin authentication are backed by a dedicated Supabase project.
 
-## Files
-- `data/clients.json`: demo client records
-- `index.html` + `app.js`: client dashboard
-- `admin.html`: local admin console
-- `style.css`: responsive dark trading-terminal UI
-- `vercel.json`: clean route rewrites
+## Production components
 
-## Local run
-Run `python -m http.server 8000` from the project root. Open `/d?id=CL-4482&t=sneha-4482-ae7p` for the sample active client and `/admin` for the admin console.
+- `index.html` + `app.js`: client dashboard UI. It verifies private access links through the `client-dashboard` Supabase Edge Function.
+- `admin.html`: Supabase Auth admin sign-in and client-management console.
+- `style.css`: responsive dark trading-terminal interface.
+- `supabase/migrations/`: database schema, role policies, token hashes, and seed records.
+- `supabase/functions/client-dashboard/index.ts`: server-side client token validation. The Supabase secret key is read only inside the Edge Function runtime.
+- `vercel.json`: clean routes and no-store headers for live dashboard assets.
+- `data/clients.json`: intentionally empty. Do not add real client data or access tokens to this public repository.
 
-## Deploy
-Import this repository into Vercel with framework preset Other, no build command, and the project root as output directory.
+## Deployment
 
-## Data workflow
-Both dashboards request `/data/clients.json` first using `cache: no-store`; localStorage is only an offline fallback. Admin edits are local to the browser. Export the JSON, replace `data/clients.json` in GitHub, then redeploy to publish changes.
+Vercel project:
+- Framework preset: Other
+- Root directory: repository root
+- Build command: empty
+- Output directory: empty
+- Install command: empty
 
-## Demo-only limitations
-Seed records and the admin password are demo data. The static admin password is visible in browser source and is not secure authentication. No payment processing, broker integration, order execution, fund custody, withdrawal workflow, or server-side database is included. Dashboard chart/tick activity is illustrative and not verified trading performance. Never publish real client personal data or credentials in this public repository.
+Supabase project is separate from Bullseye Theory. Apply the SQL migrations in order and deploy the `client-dashboard` Edge Function with JWT verification disabled; the function performs its own private-link validation and returns only the matched client's dashboard fields.
+
+## Admin access
+
+The designated admin email is `foryourtravel17@gmail.com`. Admin sign-in uses Supabase Auth and checks the user's `ae_profiles.role = 'admin'` record. Client CRUD is protected by Postgres Row Level Security.
+
+Client access URLs use `/d?id=CLIENT_ID&t=PRIVATE_TOKEN`. The raw token is issued once by the admin console, stored only as a SHA-256 hash in Supabase, and must be kept private. Use **Generate / Copy Link** to rotate a link; the previous link is invalidated.
+
+## Data and performance integrity
+
+Dashboard values are administrative records until a broker integration is configured. P&L, capital, win rate, trade count, and capital curves are not automatically broker-sourced or independently verified. This version does not execute trades, hold client funds, verify payments, process withdrawals, or promise returns. Do not represent sample metrics as real trading results.
+
+## Security notes
+
+- Never place Supabase secret/service-role keys in frontend code, GitHub, or Vercel public files.
+- Do not commit real client personal data or private access tokens.
+- Enable and maintain RLS on every exposed table.
+- Admin actions require a verified Supabase Auth session and the database admin role.
