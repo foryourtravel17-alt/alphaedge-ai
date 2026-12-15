@@ -318,22 +318,41 @@ function drawCurve(values) {
   });
 }
 
+function renderAccountActions(client) {
+  const active = client.status === 'ACTIVE' && client.access === true;
+  const withdrawalMessage = 'Hello AlphaEdge support. I would like to request a withdrawal review. Client: ' +
+    client.name + ' | Ticket: ' + (client.ticket || 'N/A') + '. Please share the applicable process.';
+  const withdrawal = active
+    ? supportButton(withdrawalMessage, 'REQUEST WITHDRAWAL')
+    : '<button class="secondary-btn" type="button" disabled>ACCESS REQUIRED</button>';
+
+  return '<section class="panel"><div class="panel-head"><strong>WITHDRAWAL REQUEST</strong></div>' +
+    '<p class="muted small">Send a withdrawal review request to AlphaEdge support.</p>' +
+    withdrawal + '</section>' +
+    '<section class="panel"><div class="panel-head"><strong>CAPITAL REQUEST</strong><span class="tag">REQUEST AMOUNT</span></div>' +
+    '<p class="muted small">Choose the amount you would like to request.</p>' +
+    '<div class="form-actions">' +
+    '<button class="secondary-btn" type="button" data-capital-request="2500" ' + (active ? '' : 'disabled') + '>₹2,500</button>' +
+    '<button class="secondary-btn" type="button" data-capital-request="4500" ' + (active ? '' : 'disabled') + '>₹4,500</button>' +
+    '<button class="secondary-btn" type="button" data-capital-request="7500" ' + (active ? '' : 'disabled') + '>₹7,500</button>' +
+    '</div></section>';
+}
+
 function renderDashboard(client) {
   stopChart();
   const pnl = Number(client.pnl_today) || 0;
 
-  // Client-facing view: show only high-level account performance.
-  // Internal identifiers, contact details, and admin workflows stay private.
+  // Keep the client view focused on account performance and client requests.
+  // These records are admin-maintained; they are not synchronized to a broker.
   app.innerHTML =
     '<section class="panel">' +
-      '<div class="hero-row"><div><div class="eyebrow">WELCOME BACK</div>' +
+      '<div class="hero-row"><div><div class="eyebrow">CLIENT PERFORMANCE</div>' +
       '<h1 class="client-name">' + esc(client.name) + '</h1></div>' +
       '<span class="' + statusClass(client.status) + '">' +
       esc(String(client.status).replaceAll('_', ' ')) + '</span></div>' +
       '<div class="divider"></div>' +
       '<div class="hero-row"><div><div class="metric-label">Today\'s P&amp;L</div>' +
-      '<div class="metric-value ' + (pnl >= 0 ? 'positive' : 'negative') + '">' + money(pnl) + '</div>' +
-      '<div class="metric-foot small">Illustrative / not broker-verified</div></div>' +
+      '<div class="metric-value ' + (pnl >= 0 ? 'positive' : 'negative') + '">' + money(pnl) + '</div></div>' +
       '<div style="text-align:right"><div class="metric-label">Account capital</div>' +
       '<div class="metric-value">' + money(client.capital) + '</div>' +
       '<div class="metric-foot small">' + esc(client.plan) + ' PLAN</div></div></div>' +
@@ -343,9 +362,20 @@ function renderDashboard(client) {
       '<div class="stat-card"><div class="stat-label">Total trades</div><div class="stat-value">' + number(client.trades) + '</div></div>' +
     '</section>' +
     renderCurve(client.curve) +
-    '<div class="notice"><strong>Important:</strong> AlphaEdge AI displays illustrative account data entered by the administrator. It does not execute trades, hold funds, verify payments automatically, or show broker-verified returns.</div>';
+    renderAccountActions(client) +
+    '<p class="helper muted" style="text-align:center;padding:4px 10px">Performance figures reflect account records maintained by AlphaEdge. Live broker synchronization is not connected.</p>';
 
   drawCurve(client.curve);
+  document.querySelectorAll('[data-capital-request]').forEach(button => {
+    button.addEventListener('click', () => {
+      const amount = Number(button.dataset.capitalRequest);
+      if (!paymentSettings || paymentSettings.payments_enabled !== true) {
+        renderContactPayment(client);
+        return;
+      }
+      renderPayment(client, paymentSettings, amount, 'CAPITAL REQUEST');
+    });
+  });
 }
 
 async function loadClient() {
