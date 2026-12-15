@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
     return json(403, { error: "origin_not_allowed" }, origin);
   }
 
-  let payload: { id?: unknown; token?: unknown; action?: unknown; method?: unknown; ref?: unknown };
+  let payload: { id?: unknown; token?: unknown; action?: unknown; method?: unknown; ref?: unknown; request_type?: unknown; amount?: unknown };
   try {
     payload = await req.json();
   } catch {
@@ -79,6 +79,78 @@ Deno.serve(async (req: Request) => {
 
   try {
     const tokenHash = await sha256Hex(token);
+
+    if (payload.action === "submit_request") {
+      const requestType = typeof payload.request_type === "string"
+        ? payload.request_type.trim().toUpperCase()
+        : "";
+      const amount = Number(payload.amount);
+      if (!["WITHDRAWAL", "CAPITAL"].includes(requestType) ||
+          !Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) {
+        return json(400, { error: "invalid_request_amount" }, origin);
+      }
+
+      const clientQuery = new URLSearchParams({
+        select: "id,status,access",
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
+        limit: "1",
+      });
+      const clientResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + clientQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!clientResponse.ok) {
+        const diagnostic = await clientResponse.text();
+        console.error("Client request validation failed:", clientResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_service_unavailable" }, origin);
+      }
+      const clientRows = await clientResponse.json();
+      const requestClient = Array.isArray(clientRows) ? clientRows[0] : null;
+      if (!requestClient) return json(401, { error: "invalid_link" }, origin);
+      if (requestClient.status !== "ACTIVE" || requestClient.access !== true) {
+        return json(403, { error: "account_not_active" }, origin);
+      }
+
+      const insertResponse = await fetch(
+        projectUrl + "/rest/v1/ae_client_requests",
+        {
+          method: "POST",
+          headers: {
+            apikey: secretKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify({
+            client_id: id,
+            request_type: requestType,
+            amount,
+            status: "PENDING",
+          }),
+          cache: "no-store",
+        },
+      );
+      if (!insertResponse.ok) {
+        const diagnostic = await insertResponse.text();
+        console.error("Client request insert failed:", insertResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_submission_unavailable" }, origin);
+      }
+      const savedRequests = await insertResponse.json();
+      const savedRequest = Array.isArray(savedRequests) ? savedRequests[0] : null;
+      if (!savedRequest) return json(503, { error: "request_submission_unavailable" }, origin);
+      return json(201, { request: {
+        id: savedRequest.id,
+        request_type: savedRequest.request_type,
+        amount: savedRequest.amount,
+        status: savedRequest.status,
+        created_at: savedRequest.created_at,
+      } }, origin);
+    }
 
     if (payload.action === "submit_payment") {
       const method = typeof payload.method === "string" ? payload.method.trim().toUpperCase() : "";
