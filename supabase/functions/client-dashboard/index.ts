@@ -80,6 +80,53 @@ Deno.serve(async (req: Request) => {
   try {
     const tokenHash = await sha256Hex(token);
 
+    if (payload.action === "list_requests") {
+      const clientQuery = new URLSearchParams({
+        select: "id,status,access",
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
+        limit: "1",
+      });
+      const clientResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + clientQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!clientResponse.ok) {
+        const diagnostic = await clientResponse.text();
+        console.error("Client request history validation failed:", clientResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_history_unavailable" }, origin);
+      }
+      const clientRows = await clientResponse.json();
+      const requestClient = Array.isArray(clientRows) ? clientRows[0] : null;
+      if (!requestClient) return json(401, { error: "invalid_link" }, origin);
+
+      const requestQuery = new URLSearchParams({
+        select: "id,request_type,amount,status,created_at,updated_at",
+        client_id: "eq." + id,
+        order: "created_at.desc",
+        limit: "20",
+      });
+      const requestResponse = await fetch(
+        projectUrl + "/rest/v1/ae_client_requests?" + requestQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!requestResponse.ok) {
+        const diagnostic = await requestResponse.text();
+        console.error("Client request history lookup failed:", requestResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_history_unavailable" }, origin);
+      }
+      const requestRows = await requestResponse.json();
+      return json(200, { requests: Array.isArray(requestRows) ? requestRows : [] }, origin);
+    }
+
     if (payload.action === "submit_request") {
       const requestType = typeof payload.request_type === "string"
         ? payload.request_type.trim().toUpperCase()
