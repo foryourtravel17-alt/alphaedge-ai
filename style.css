@@ -161,3 +161,66 @@ a{color:#8de5d1}
  .terminal-data-note{font-size:7px}
 }
 @media(prefers-reduced-motion:reduce){.terminal-art svg{animation:none}}
+
+
+
+/* AlphaEdge cinematic signature atmosphere */
+body:after{
+ content:"";position:fixed;inset:-18%;z-index:-2;pointer-events:none;
+ background:
+  radial-gradient(ellipse 36% 30% at 15% 25%,rgba(0,205,168,.19),transparent 72%),
+  radial-gradient(ellipse 34% 28% at 82% 18%,rgba(74,105,255,.2),transparent 72%),
+  radial-gradient(ellipse 42% 32% at 65% 82%,rgba(20,119,168,.16),transparent 74%),
+  radial-gradient(ellipse 22% 25% at 35% 75%,rgba(74,226,188,.1),transparent 75%);
+ filter:blur(26px);animation:auroraDrift 22s ease-in-out infinite alternate;
+}
+@keyframes auroraDrift{0%{transform:translate3d(-2%,0,0) scale(1)}50%{transform:translate3d(2%,2%,0) scale(1.06)}100%{transform:translate3d(-1%,-2%,0) scale(1.02)}}
+body:before{
+ opacity:.19;background-size:58px 58px;
+ mask-image:radial-gradient(ellipse at 50% 24%,black 0%,transparent 76%);
+ animation:gridBreath 12s ease-in-out infinite alternate;
+}
+@keyframes gridBreath{from{opacity:.1}to{opacity:.24}}
+.terminal-banner{
+ min-height:290px;padding:36px 38px;
+ background:
+  linear-gradient(105deg,rgba(5,20,30,.98) 0%,rgba(9,23,42,.9) 44%,rgba(12,20,47,.92) 100%),
+  radial-gradient(ellipse at 80% 50%,rgba(57,230,173,.18),transparent 48%);
+ border-color:rgba(100,219,200,.27);
+ box-shadow:0 28px 90px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.07),0 0 55px rgba(49,199,174,.06);
+}
+.terminal-banner:before{
+ opacity:.75;background:
+  radial-gradient(ellipse at 76% 52%,rgba(48,220,180,.2),transparent 44%),
+  radial-gradient(ellipse at 96% 5%,rgba(91,118,255,.28),transparent 45%),
+  linear-gradient(115deg,transparent 35%,rgba(89,170,200,.07),transparent 75%);
+ animation:bannerGlow 9s ease-in-out infinite alternate;
+}
+@keyframes bannerGlow{from{opacity:.4;transform:scale(1)}to{opacity:.9;transform:scale(1.08)}}
+.terminal-banner-grid{opacity:.25;background-size:29px 29px;mask-image:linear-gradient(90deg,transparent 4%,black 36%,black)}
+.terminal-art{min-height:210px}
+.terminal-art svg{width:min(100%,440px);filter:drop-shadow(0 0 14px rgba(69,220,185,.2)) drop-shadow(0 14px 22px rgba(0,0,0,.35))}
+.terminal-art svg path[stroke="url(#edgeLine)"]{stroke-dasharray:520;stroke-dashoffset:520;animation:chartDraw 3.2s cubic-bezier(.22,.7,.22,1) .25s forwards}
+@keyframes chartDraw{to{stroke-dashoffset:0}}
+.candle-set{opacity:0;animation:candleReveal 1.5s ease-out 1.4s forwards}
+@keyframes candleReveal{to{opacity:.95}}
+.chart-beacon-halo{transform-box:fill-box;transform-origin:center;animation:beaconPulse 2.2s ease-out infinite}
+@keyframes beaconPulse{0%{opacity:.9;transform:scale(.65)}100%{opacity:0;transform:scale(2.6)}}
+.chart-beacon{filter:drop-shadow(0 0 8px #5ce1c0)}
+.terminal-kicker{max-width:470px;font-size:clamp(27px,4vw,42px);text-shadow:0 5px 28px rgba(77,224,190,.12)}
+.terminal-banner-copy p{font-size:13px;color:#adc2d5}
+.terminal-badges span{backdrop-filter:blur(10px)}
+.terminal-section-head{margin-bottom:15px}
+.terminal-section-head h2{font-size:23px}
+.terminal-data-note{color:#a3e8d8;border-color:rgba(100,219,200,.23);background:rgba(50,180,155,.07)}
+.account-hero{border-color:rgba(96,218,192,.2);box-shadow:0 20px 70px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.05)}
+.account-hero:after{width:360px;height:260px;right:-160px;top:-150px;background:radial-gradient(circle,rgba(56,209,177,.13),transparent 70%);filter:blur(10px)}
+.panel:hover{border-color:rgba(119,209,206,.22);transition:border-color .3s ease,box-shadow .3s ease}
+.stats-grid .stat-card{background:linear-gradient(145deg,rgba(14,31,46,.94),rgba(9,18,32,.95));box-shadow:0 16px 40px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025)}
+@media(max-width:640px){
+ .terminal-banner{min-height:0;padding:25px 21px 10px}
+ .terminal-art{min-height:165px}
+}
+@media(prefers-reduced-motion:reduce){
+ body:after,.terminal-banner:before,.terminal-banner-grid,.terminal-art svg path[stroke="url(#edgeLine)"],.candle-set,.chart-beacon-halo{animation:none!important}
+}
