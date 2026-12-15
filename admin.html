@@ -52,6 +52,18 @@
       </div>
     </div>
 
+    <section class="panel" id="requestsPanel">
+      <div class="panel-head"><strong>CLIENT REQUESTS</strong><span id="requestCount" class="tag">0 REQUESTS</span></div>
+      <p class="helper">Withdrawal and capital requests submitted by clients. Review each request and update its status.</p>
+      <div class="table-wrap">
+        <table class="client-table">
+          <thead><tr><th>CLIENT / TYPE</th><th>AMOUNT</th><th>SUBMITTED</th><th>STATUS / ACTION</th></tr></thead>
+          <tbody id="clientRequestRows"><tr><td colspan="4" class="empty-state">Loading requests…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="requestPanelMessage" class="helper" aria-live="polite"></p>
+    </section>
+
     <section class="panel" id="paymentSettingsPanel">
       <div class="panel-head"><strong>PAYMENT SETTINGS</strong><span class="tag">ADMIN ONLY</span></div>
       <div id="qrRotationWarning" class="notice hidden" style="border-color:rgba(251,191,36,.45);color:#fbbf24">QR image has not been rotated in 3+ days — rotate it.</div>
