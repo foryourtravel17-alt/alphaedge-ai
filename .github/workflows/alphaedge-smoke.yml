@@ -31,7 +31,7 @@ jobs:
         run: node --check api/bars.js
 
       - name: Check canvas chart renderer syntax
-        run: node --check charts.js
+        run: node --check charts.js\n\n      - name: Check historical replay syntax\n        run: node --check drill.js
 
       - name: Check chart renderer requirements
         run: |
@@ -43,7 +43,7 @@ jobs:
           grep -q 'aeVwap' charts.js
           grep -q '/data/bars/' charts.js
           grep -q 'includeFiles' vercel.json
-          grep -q '/charts.js' index.html
+          grep -q '/charts.js' index.html\n          grep -q 'DELAYED · ILLUSTRATIVE · FALLBACK' drill.html\n          grep -q 'drillPrev' drill.js\n          grep -q 'drillNext' drill.js\n          grep -q 'drillEntry' drill.js\n          grep -q 'drillStop' drill.js\n          grep -q 'drillTarget' drill.js
           grep -q -- '--bg:#0a0a0c' style.css
           grep -q -- '--surface:#131316' style.css
           grep -q -- '--border:#26262c' style.css
@@ -93,7 +93,7 @@ jobs:
           node - <<'NODE'
           const v = require('./vercel.json');
           const r = v.rewrites || [];
-          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars']) {
+          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/drill']) {
             if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
           }
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
@@ -140,7 +140,7 @@ jobs:
       - name: Check production routes are reachable
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          for path in /d /a-x7k2 /terms /app.js /style.css; do
+          for path in /d /a-x7k2 /terms /drill /app.js /style.css; do
             code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app$path")
             echo "$path -> $code"
             test "$code" = "200"
