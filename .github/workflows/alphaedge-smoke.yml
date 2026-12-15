@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '30 3 * * *'
 
 permissions:
   contents: read
@@ -69,6 +71,25 @@ jobs:
         run: |
           node -e "const v=require('./vercel.json'); const r=v.rewrites||[]; for (const p of ['/a-x7k2','/terms','/d']) if (!r.some(x=>x.source===p)) throw new Error('Missing rewrite: '+p)"
           node -e "JSON.parse(require('fs').readFileSync('vercel.json','utf8'))"
+
+      - name: Check client request history feature
+        run: |
+          grep -q 'payload.action === "list_requests"' supabase/functions/client-dashboard/index.ts
+          grep -q 'MY REQUESTS' app.js
+          grep -q 'refreshRequestsBtn' app.js
+          if grep -q 'Recent activity' app.js; then
+            echo "Internal activity feed must not appear in the client dashboard."
+            exit 1
+          fi
+
+      - name: Check production routes are reachable
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          for path in /d /a-x7k2 /terms /app.js /style.css; do
+            code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app$path")
+            echo "$path -> $code"
+            test "$code" = "200"
+          done
 
       - name: Check patch whitespace
         run: git diff --check
