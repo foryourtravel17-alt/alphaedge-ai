@@ -64,7 +64,7 @@ There is no build step because the project is static HTML/CSS/JavaScript.
 4. Confirm a deployment for the latest `main` commit appears and reaches **Ready / Production**.
 5. Open the live Admin and Client URLs and run the smoke checks in section 10.
 
-Latest source updates add a client-visible request history panel, a token-validated request-history API, and daily scheduled production route checks in GitHub Actions. Confirm the latest matching Vercel deployment reaches Ready before treating every new UI change as live.
+Latest source updates add client-visible request history, a token-validated request-history API, daily scheduled production route checks, a branded cinematic client hero, animated chart/candlestick artwork, and versioned frontend asset URLs to bypass stale browser caches. Confirm the latest matching Vercel deployment reaches Ready before treating every new UI change as live.
 
 ## 4. Supabase backend
 
@@ -97,7 +97,7 @@ Never share the Supabase Auth password in chat, GitHub, screenshots or this docu
 - Authenticated table readers do not have SELECT permission on the hash column.
 - The client browser sends the supplied ID/token to the Edge Function.
 - The Edge Function hashes the token and performs a server-side lookup using the Supabase secret key. The secret key is read from Supabase Edge Function environment variables and is never placed in browser code or GitHub.
-- The Edge Function is named `client-dashboard`, currently deployed as version 8, with platform JWT verification disabled because it performs its own private-link validation.
+- The Edge Function is named `client-dashboard`, currently deployed as version 9, with platform JWT verification disabled because it performs its own private-link validation.
 - Version 9 handles dashboard lookup, payment claim submission, `submit_request`, and token-validated `list_requests` actions. Request history returns only request IDs, type, amount, status and timestamps for the matching client. A request is accepted only when the private link is valid and the client is ACTIVE with access enabled. It saves a PENDING request and returns a reference.
 - Minimal explicit table grants are in place for the Edge Function's required client/settings reads, payment-claim updates and request inserts.
 - Its CORS allowlist includes the production Vercel origin and localhost development origins. If a custom domain is added, update this allowlist and redeploy.
@@ -167,7 +167,7 @@ What the client sees:
 - Capital request presets (₹2,500 / ₹4,500 / ₹7,500) and a custom amount field.
 - A request reference after successful submission.
 
-The customer view omits admin operations, client ID, phone number, joined date, last-updated metadata and the internal Recent Activity feed. It includes a **My Requests** section showing the client's own recent withdrawal/capital request type, amount, date, reference and current review status. Clients can refresh this list; a newly submitted request refreshes it automatically.
+The customer view omits admin operations, client ID, phone number, joined date, last-updated metadata and the internal Recent Activity feed. The client-facing shell now has AlphaEdge brand wording, a cinematic animated background, custom chart/candlestick hero art, and versioned asset URLs; real browser visual acceptance remains open. It includes a **My Requests** section showing the client's own recent withdrawal/capital request type, amount, date, reference and current review status. Clients can refresh this list; a newly submitted request refreshes it automatically.
 
 A client link should be sent privately. Anyone who obtains a valid link may be able to view that client's portal data. Rotate the link immediately if it is accidentally shared.
 
@@ -221,13 +221,14 @@ Verified:
 - [x] GitHub Actions smoke workflow run 18 completed successfully.
 - [x] Admin login and live client list were confirmed by the owner.
 - [x] Client dashboard opened from a generated private link on the owner's device.
-- [x] Edge Function version 8 returned HTTP 201 for test client requests; two test withdrawal requests are saved as PENDING.
+- [x] Edge Function version 9 is Active; request submission and client-owned request history were implemented. Earlier test withdrawal requests were saved as PENDING.
 - [x] Owner confirmed the Admin Client Requests view works.
 - [x] Supabase critical security issue query returned no critical findings.
 - [x] Payment settings are intentionally disabled and all payment destinations are unconfigured.
 
 Still required:
-- [ ] Verify the deployment triggered by this handover-document update.
+- [x] Vercel deployment for commit `1390d235bdd28cf3e512e363136a8c810fb0789f` completed successfully; GitHub smoke workflow run 35 completed successfully.
+- [ ] Verify the visual result in a real client browser session on desktop and mobile; browser extension context was unavailable during this release audit.
 - [ ] Create one disposable client after the final release and test its one-time private link.
 - [ ] Run a final mobile overflow/console check. Payment QR/UTR flow requires real destinations first.
 - [ ] Upgrade the Supabase plan if needed and enable leaked-password protection.
@@ -255,13 +256,13 @@ A successful GitHub/Vercel build does not replace live browser acceptance testin
 - The client dashboard shows performance metrics and a capital curve when data exists. Customer view omits Recent Activity, client ID/phone, joined date and last-updated details.
 - Client withdrawal and capital requests use numeric INR inputs, including custom capital amounts. The Edge Function verifies the private link and ACTIVE/access status before saving requests as PENDING.
 - The Admin Console lists client requests and supports status updates to PENDING, APPROVED, REJECTED or COMPLETED. This is request tracking, not actual payout processing.
-- Edge Function `client-dashboard` is version 8 and Active.
+- Edge Function `client-dashboard` is version 9 and Active (last confirmed deployment).
 - GitHub Actions `AlphaEdge smoke checks` runs on every push/PR and validates app/admin JavaScript syntax, Vercel routes, whitespace and frontend secret references.
 - Terms page contains 12 clauses; routes remain `/a-x7k2`, `/terms` and `/d`.
 
 ### Release status
 
-The production origin remains `https://alphaedge-ai-chi.vercel.app`; no custom domain has been purchased or connected. Runtime logs confirm dashboard lookup HTTP 200 and request submission HTTP 201 on Edge Function version 8. The two test withdrawal requests were verified in the database as PENDING.
+The production origin remains `https://alphaedge-ai-chi.vercel.app`; no custom domain has been purchased or connected. Previous runtime logs confirm dashboard lookup HTTP 200 and request submission HTTP 201; the current Edge Function is version 9. The two test withdrawal requests were verified in the database as PENDING.
 
 Supabase's current security checks show no critical findings. The remaining warning is leaked-password protection disabled; the owner cannot enable it on the current plan. Broker/exchange integration is not connected, so performance metrics remain admin-maintained.
 
