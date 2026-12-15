@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="description" content="AlphaEdge illustrative historical candle replay">
+<title>AlphaEdge AI — ChartDrill</title>
+<link rel="stylesheet" href="/style.css?v=alphaedge-monochrome-20261216">
+</head>
+<body>
+<main class="ae-drill-shell">
+<header class="ae-drill-top"><a href="/d">← CLIENT TERMINAL</a><span>ALPHAEDGE AI · CHARTDRILL</span></header>
+<section class="panel ae-drill-card">
+<div class="eyebrow">READ-ONLY MARKET PRACTICE</div>
+<div class="ae-drill-heading"><div><h1>Historical replay</h1><p>Step through illustrative candles and study Entry / Stop Loss / Take Profit levels.</p></div><span id="drillBadge" class="ae-chart-badge">DELAYED · ILLUSTRATIVE · FALLBACK</span></div>
+<div class="ae-drill-controls">
+<label>MARKET<select id="drillSymbol"><option>NIFTY</option><option>BANKNIFTY</option><option>BTCUSDT</option><option>ETHUSDT</option></select></label>
+<label>TIMEFRAME<select id="drillFrame"><option>5m</option><option>15m</option><option selected>1h</option><option>1d</option></select></label>
+<label>ENTRY<input id="drillEntry" type="number" step="any" placeholder="Entry level"></label>
+<label>STOP LOSS<input id="drillStop" type="number" step="any" placeholder="Stop level"></label>
+<label>TAKE PROFIT<input id="drillTarget" type="number" step="any" placeholder="Target level"></label>
+</div>
+<div class="ae-drill-chart"><canvas id="drillCanvas" aria-label="Historical replay candlestick chart"></canvas></div>
+<div class="ae-drill-playback">
+<button type="button" class="secondary-btn" id="drillStart">FIRST</button>
+<button type="button" class="secondary-btn" id="drillPrev">← STEP</button>
+<button type="button" class="primary-btn" id="drillPlay">PLAY</button>
+<button type="button" class="secondary-btn" id="drillNext">STEP →</button>
+<button type="button" class="secondary-btn" id="drillEnd">LAST</button>
+</div>
+<div class="ae-drill-progress"><input id="drillSlider" type="range" min="1" max="120" value="40"><span id="drillCount">40 / 120</span></div>
+<div class="ae-drill-readout" id="drillReadout" aria-live="polite">Loading illustrative replay bars…</div>
+<p class="ae-note">Replay is read-only. No orders are placed, no trade is executed, and no performance result is implied. Fixture candles are seeded illustrative samples, not verified historical market data.</p>
+</section>
+<footer class="footer">AlphaEdge AI · ChartDrill · Reference and education only · <a href="/terms">Terms</a></footer>
+</main>
+<script src="/drill.js?v=alphaedge-drill-20261216" defer></script>
+</body></html>
