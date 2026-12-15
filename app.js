@@ -236,6 +236,10 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
 }
 
 function renderPending(client, settings) {
+  if (client.status === 'PAUSED') {
+    renderPaused(client);
+    return;
+  }
   const local = localPayment(client);
   const serverPayment = client.payment_ref ? {
     method: client.payment_method || 'PAYMENT',
@@ -246,10 +250,6 @@ function renderPending(client, settings) {
   const payment = local || serverPayment;
   if (payment && (payment.ref || payment.payment_ref)) {
     renderVerification(client, payment, Number(payment.amount) || Number(settings.price_starter) || 999);
-    return;
-  }
-  if (client.status === 'PAUSED') {
-    renderPaused(client);
     return;
   }
   if (client.status === 'AWAITING_PAYMENT') {
