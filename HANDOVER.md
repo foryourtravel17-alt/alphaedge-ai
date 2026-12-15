@@ -245,4 +245,4 @@ The following implementation work was added after the original handover:
 
 The payment settings row starts with payments disabled. Before enabling payments, the administrator must configure and verify the UPI ID, QR image and USDT destination. The AlphaEdge support WhatsApp destination still needs the business owner to supply and confirm the correct phone number in `app.js` at `SUPPORT_WHATSAPP`.
 
-The latest Edge Function is deployed and Active. GitHub changes trigger Vercel deployment, but verify that the latest Production deployment reaches Ready before customer use. Full live browser acceptance testing (payment gate, QR rendering, UTR submission, 390px overflow and browser console) is still required; a source-level syntax check alone does not establish those live results.
+The latest Edge Function is deployed and Active (version 7). GitHub reports a successful Vercel deployment status for the latest handover commit. Full live browser acceptance testing (payment gate, QR rendering, UTR submission, 390px overflow and browser console) is still required; a source-level syntax check alone does not establish those live results.
