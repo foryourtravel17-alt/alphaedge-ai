@@ -1,7 +1,7 @@
 <!-- // FILE: README.md -->
 # AlphaEdge AI
 
-AlphaEdge AI is a mobile-first client dashboard and admin console built with plain HTML, CSS, and JavaScript. The frontend is hosted on Vercel; client records, access control, and admin authentication are backed by a dedicated Supabase project.
+AlphaEdge AI is a mobile-first client dashboard and admin console built with plain HTML, CSS, and JavaScript. The frontend is hosted on Vercel; client records, access control, and admin authentication are backed by a dedicated Supabase project. The client portal uses an AlphaEdge-branded cinematic visual layer with animated chart artwork and cache-versioned assets.
 
 ## Production components
 
@@ -9,7 +9,7 @@ AlphaEdge AI is a mobile-first client dashboard and admin console built with pla
 - `admin.html`: Supabase Auth admin sign-in, client management, payment settings and client request review console.
 - `style.css`: responsive dark trading-terminal interface.
 - `supabase/migrations/`: database schema, role policies, token hashes, and seed records.
-- `supabase/functions/client-dashboard/index.ts`: server-side client token validation, dashboard lookup, payment claim submission, and withdrawal/capital request submission. The Supabase secret key is read only inside the Edge Function runtime.
+- `supabase/functions/client-dashboard/index.ts`: server-side client token validation, dashboard lookup, payment claim submission, withdrawal/capital request submission, and token-validated client request history. The Supabase secret key is read only inside the Edge Function runtime.
 - `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status, and clients can view their own request history through their private link.
 - `.github/workflows/alphaedge-smoke.yml`: runs static smoke checks on pushes and pull requests, plus a daily scheduled production route check.
 - `vercel.json`: clean routes and no-store headers for live dashboard assets.
@@ -43,7 +43,7 @@ Dashboard values are administrative records until a broker integration is config
 - Client route: https://alphaedge-ai-chi.vercel.app/d
 - Terms: https://alphaedge-ai-chi.vercel.app/terms
 - Payment settings intentionally remain disabled until the owner configures verified UPI/QR and USDT TRC-20 destinations.
-- Broker/exchange synchronization is not connected; metrics remain admin-maintained.
+- Metrics remain admin-maintained; payment activation remains OFF until the owner supplies and verifies payment destinations.
 
 ## Security notes
 
