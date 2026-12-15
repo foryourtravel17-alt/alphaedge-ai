@@ -316,7 +316,7 @@ async function markPaymentVerified() {
   try {
     await verifyAdmin();
     const { error } = await sb.from('ae_clients')
-      .update({ access: true, status: 'ACTIVE' })
+      .update({ access: true, status: 'ACTIVE', payment_claimed_at: null })
       .eq('id', selectedId);
     if (error) throw error;
     await loadClients();
