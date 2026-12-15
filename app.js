@@ -455,7 +455,7 @@ async function loadClient() {
     const client = payload.client;
     paymentSettings = payload.settings;
     const localClaim = localPayment(client);
-    if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref) {
+    if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref && client.payment_claimed_at) {
       renderVerification(client, localClaim, Number(localClaim.amount) || 0);
       return;
     }
