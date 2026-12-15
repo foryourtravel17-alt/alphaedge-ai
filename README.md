@@ -1,3 +1,4 @@
+<!-- // FILE: README.md -->
 # AlphaEdge AI
 
 AlphaEdge AI is a mobile-first client dashboard and admin console built with plain HTML, CSS, and JavaScript. The frontend is hosted on Vercel; client records, access control, and admin authentication are backed by a dedicated Supabase project.
