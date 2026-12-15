@@ -83,7 +83,7 @@ function renderPaused(client) {
     '<div class="eyebrow">ALPHAEDGE ACCESS CONTROL</div><h1 class="client-name">Account paused</h1>' +
     '<p class="muted">Hi ' + esc(client.name) + ', access to your illustrative dashboard is currently paused. Contact support for assistance.</p>' +
     '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
-    ticketLine(client) + '</section><div class="notice">All dashboard figures are illustrative and not broker-verified.</div>' +
+    ticketLine(client) + '</section><div class="notice">Account figures are maintained by AlphaEdge for your reference.</div>' +
     supportButton(message);
 }
 
@@ -164,7 +164,7 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
     '<div class="divider"></div><form id="paymentClaimForm"><div class="field"><label for="paymentReference">UTR / transaction hash</label>' +
     '<input id="paymentReference" maxlength="180" required placeholder="Enter UTR or transaction hash"></div>' +
     '<button class="primary-btn" type="submit">PAYMENT SUBMITTED</button></form>' +
-    '<p class="helper muted">Payment submission is illustrative until verified by AlphaEdge support. Displayed account figures are not broker-verified.</p></section>';
+    '<p class="helper muted">Payment submission is illustrative until verified by AlphaEdge support. Account figures are maintained by AlphaEdge for your reference.</p></section>';
 
   const upiPanel = document.getElementById('upiPanel');
   const usdtPanel = document.getElementById('usdtPanel');
@@ -465,7 +465,7 @@ function renderDashboard(client) {
     '<section class="panel"><div class="panel-head"><strong>MY REQUESTS</strong><button type="button" class="secondary-btn" id="refreshRequestsBtn">REFRESH</button></div>' +
     '<p class="muted small">Track your withdrawal and capital request status here.</p>' +
     '<div id="clientRequestHistory" aria-live="polite"><p class="muted small">Loading your requests…</p></div></section>' +
-    '<p class="helper muted" style="text-align:center;padding:4px 10px">Performance figures reflect account records maintained by AlphaEdge. Live broker synchronization is not connected.</p>';
+    '<p class="helper muted" style="text-align:center;padding:4px 10px">Your account overview and activity are presented by AlphaEdge in one private client space.</p>';
 
   drawCurve(client.curve);
   loadClientRequestHistory();
