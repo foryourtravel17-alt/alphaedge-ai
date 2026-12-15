@@ -1,3 +1,4 @@
+// FILE: app.js
 (() => {
 'use strict';
 
@@ -13,10 +14,12 @@ let chart = null;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
-const money = value => new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', maximumFractionDigits: 2
+const money = value => new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 2
 }).format(Number(value) || 0);
-const number = value => new Intl.NumberFormat('en-US', {
+const number = value => new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 1
 }).format(Number(value) || 0);
 const statusClass = status => ({
