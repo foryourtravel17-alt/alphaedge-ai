@@ -6,18 +6,12 @@ const s={symbol:'NIFTY',tf:'1h',bars:[],source:'fallback',ema:true,vwap:false,bu
 const fmt=n=>Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
 const badge=src=>'DELAYED · ILLUSTRATIVE · '+String(src).toUpperCase();
 async function getBars(symbol,tf){
- let apiError;
- try{
-  const r=await fetch('/api/bars?symbol='+encodeURIComponent(symbol)+'&tf='+encodeURIComponent(tf),{cache:'no-store'});
-  if(!r.ok)throw Error('API HTTP '+r.status);
-  const j=await r.json();if(!j||!Array.isArray(j.bars)||!j.bars.length)throw Error('API returned empty bars');
-  return {bars:j.bars,source:j.source||'live'};
- }catch(e){apiError=e;}
+ // Public/client chart is reference-only: use committed synthetic fixtures and never call a market-data provider.
  const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});
- if(!r.ok)throw Error((apiError?apiError.message+'; ':'')+'fallback HTTP '+r.status);
+ if(!r.ok)throw Error('Synthetic fixture HTTP '+r.status);
  const j=await r.json(),bars=j&&j.timeframes&&j.timeframes[tf];
- if(!Array.isArray(bars)||!bars.length)throw Error('No committed fallback bars');
- return {bars,source:'fallback'};
+ if(!Array.isArray(bars)||!bars.length||!String(j.notice||'').includes('ILLUSTRATIVE'))throw Error('No valid synthetic fixture');
+ return {bars,source:'synthetic'};
 }
 function markup(){
  return '<section id="aeMarketTerminal" class="ae-market panel"><header class="ae-market-head"><div><div class="eyebrow">MARKET PRACTICE TERMINAL</div><h2>Market charts</h2><p>Reference-only visualisation · Not for trade execution</p></div><span id="chartBadge" class="ae-chart-badge">DELAYED · ILLUSTRATIVE · LOADING</span></header>'+
