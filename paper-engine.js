@@ -83,6 +83,9 @@
   if(![userId,symbol,timeframe,eventType].every(x=>typeof x==='string'&&x.length>0)||!finite(barTime)||barTime<=0)throw new Error('Invalid event identity');
   return [userId,symbol,timeframe,String(barTime),eventType].join(':');
  }
+ function isOwnerAccount(user,profile,ownerEmail){
+  return !!user&&!!profile&&profile.role==='admin'&&typeof user.email==='string'&&typeof ownerEmail==='string'&&user.email.trim().toLowerCase()===ownerEmail.trim().toLowerCase();
+ }
  function positionKey(symbol,timeframe){
   if(typeof symbol!=='string'||!symbol||typeof timeframe!=='string'||!timeframe)throw new Error('Invalid position identity');
   return symbol+':'+timeframe;
@@ -91,5 +94,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,validBar,normalizeBars,isTradeableData,eventKey,positionKey});
+ return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,validBar,normalizeBars,isTradeableData,eventKey,positionKey,isOwnerAccount});
 });
