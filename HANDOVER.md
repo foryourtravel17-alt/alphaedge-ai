@@ -1,7 +1,7 @@
 <!-- // FILE: HANDOVER.md -->
 # AlphaEdge AI — Complete Project Handover
 
-Last reviewed: 16 December 2026
+Last reviewed: 23 December 2026
 
 This is the operational handover for the AlphaEdge AI client portal and admin console. It distinguishes verified implementation from features that are deliberately disabled or still require owner action. It does not contain passwords, private client links, payment credentials, or server secrets.
 
@@ -216,3 +216,61 @@ A green static smoke check does not test a signed-in admin session, a private cl
 **Still owner-dependent:** legal/compliance approval, verified payment details, support contact, leaked-password protection setting (plan-dependent), and real mobile/admin/client browser acceptance.
 
 This is a technical handover of the current implementation, not a claim that the business is ready to accept funds or that all legal/commercial obligations have been completed.
+
+
+## 14. Investor paper-trading demo V1 — feature branch
+
+- Feature branch: `feature/investor-paper-trading-v1`.
+- New route: `/investor-demo`, served by `investor-demo.html`.
+- New files: `investor-demo.html`, `investor-demo.css`, and `investor-demo.js`.
+- Sign-in uses Supabase Auth. The frontend checks `ae_profiles.role`; investor/client users must have a `client_id` mapping to an existing `ae_clients` record with `status = ACTIVE` and `access = true`. Admin role users may also enter.
+- Existing admin client controls remain the access gate: pausing the linked client or disabling access blocks the demo on the next authentication check.
+- Paper engine: EMA 9/21 trend alignment + RSI 14 confirmation, ATR x 1.5 stop, 2R target, 0.5% virtual equity risk per trade, max three simultaneous positions, and illustrative 0.05% per-side simulated cost.
+- Supported markets are the four currently allowlisted bars symbols: NIFTY, BANKNIFTY, BTCUSDT and ETHUSDT. Timeframes available in the demo are 15m, 1h and 1d. Market bars remain delayed or fallback illustrative data.
+- Starting virtual capital is ₹10,00,000. Paper trades and P&L now sync to `public.ae_paper_accounts`, one RLS-protected row per authenticated user, with a browser-local recovery cache. Investors can read/write only their own active linked account; admins can inspect all rows. The JSON snapshot remains user-mutable and is not an independently verified broker ledger or investor statement.
+- No broker API, live execution, real capital, payment, custody, or payout functionality was added. The new demo is isolated from the existing client portal and does not change `app.js`, client-dashboard Edge Function v10, or payments. It adds only the isolated `ae_paper_accounts` table and its RLS policies.
+- Paper engine refinements: the auto-pause preference now persists in browser storage, and processed-candle checkpoints are keyed by symbol plus timeframe to prevent a timeframe switch from blocking fresh signals. OHLCV rows are rejected if prices/timestamps are non-positive or candle high/low bounds are inconsistent. Open positions retain their originating timeframe. Paper-account snapshots now sync to Supabase; snapshots are still user-mutable and not independently audited.
+- CI adds syntax and feature-guard checks plus the investor route to route validation. Production deployment and investor acceptance remain pending PR review/merge and Vercel deployment.
+
+
+## 15. Paper engine hardening — draft PR #4
+
+- Draft PR: https://github.com/foryourtravel17-alt/alphaedge-ai/pull/4 (feature branch; not merged or deployed to production).
+- Pure deterministic functions are in `paper-engine.js`: EMA with SMA seed, Wilder RSI, Wilder ATR, adverse simulated fills, fee-aware risk sizing, and net P&L.
+- The investor demo consumes the shared strategy module. The signal strategy remains rules-based EMA 9/21 + RSI 14; it is not a trained machine-learning model.
+- Paper fills model adverse slippage on both entry and exit and deduct fees on both sides. Position sizing includes estimated round-trip fees and slippage in per-unit risk.
+- Provider bars must explicitly identify their source and `delayed: true`; fallback fixture bars remain separately labelled. Duplicate timestamps are collapsed and candles sorted before indicators run. Fallback/illustrative bars and provider candles older than three timeframe intervals cannot open or manage paper trades. The interface continues to show `DELAYED · ILLUSTRATIVE` and must not claim live execution or live market data.
+- Node-native tests cover deterministic indicator calculations, strategy output, fill direction, fees, risk sizing, and candle-sequence replay. On refresh, the engine evaluates every available completed candle newer than the saved `lastBar` checkpoint in chronological order; on a first run with no checkpoint it evaluates only the newest completed candle, avoiding synthetic trades across the entire historical fixture. This is still a browser-driven paper simulator, not a server scheduler. Verify the latest commit's GitHub Actions result before treating the branch as CI-verified.
+- Server-side scheduled execution is intentionally not enabled. The current browser refresh runner is not 24/7. A server runner remains blocked on an idempotent database execution ledger, concurrency/locking, data-provider freshness and terms, authenticated invocation, RLS review, rate limits, and cost assessment.
+- No broker integration, real orders, deposits, payments, custody, payouts, or performance guarantees are present.
+
+## 16. Latest paper-engine verification and remaining release gates — 23 December 2026
+
+- Latest checked paper-engine branch commit before this handover update: `768c7fffd63cded3019238d82d64f3e35db7c970`. GitHub Actions run 82 passed: 11/11 paper-engine tests and static smoke checks. PR event skips production-route reachability; signed-in browser acceptance remains outstanding.
+- Supabase production project was read-only audited. `ae_paper_accounts` has RLS enabled and owner/admin policies. A partial index on non-null `client_id` was applied as migration `20261223181840_index_paper_account_client_id` and verified in `pg_indexes`; matching migration file is in this feature branch.
+- Supabase security advisor still reports leaked-password protection disabled. This is an Auth dashboard/plan setting and has not been changed.
+- `pg_cron` and `pg_net` are available in the extension catalog but were not enabled (installed_version is null). No scheduler is configured.
+- No server-side paper worker is deployed. A secure scheduler still requires an owner-controlled secret stored safely, an independently reviewed server worker, transactional idempotency/locking, provider-data freshness/terms approval, and monitored acceptance runs. Do not schedule or enable the worker until those checks and credentials are completed.
+- The current bars sources (Yahoo Finance for indices, Binance public API for crypto) are marked delayed and are not an exchange execution feed. Never describe them as live or suitable for real-money trading.
+- The browser timer is a foreground/demo refresh mechanism only; it is not 24/7.
+- No live trading, broker connectivity, funds, payment collection, custody, payout or investment-return claims are enabled.
+
+
+## 17. Dedicated investor-only demo access — 24 December 2026
+
+- Added the isolated `investor` role to `ae_profiles`; investor rows must have `client_id IS NULL`. The role is distinct from paid client access and does not grant admin privileges.
+- Supabase production migration `add_investor_paper_demo_access` applied. The account `eyetheorybulls@gmail.com` is provisioned as `role = investor`, `client_id = NULL`.
+- Paper-account insert/update RLS permits an investor to create/update only their own row with `client_id IS NULL`; existing active-client and admin policies remain scoped as before.
+- Investor terminal login now accepts `admin`, `client`, and `investor` profiles. Investor users have no `ae_clients` mapping and do not receive access to the client portal or admin controls.
+- Login page now offers password-reset email and recovery form. Reset redirect uses `/investor-demo.html`; Supabase Auth redirect allow-list must include the deployed origin for the email link to work.
+- Feature branch implementation and preview still require CI verification and browser sign-in acceptance. No PR merge or production deployment has been performed.
+
+
+## 18. Server-side paper worker — implementation staged, not activated
+
+- Added `supabase/functions/paper-worker/index.ts`: server-side 1h paper simulation for NIFTY, BANKNIFTY, BTCUSDT and ETHUSDT using completed provider candles only, EMA 9/21 + Wilder RSI 14 + ATR 14, 0.5% virtual risk, 1.5 ATR stop and 2R target, simulated fees/slippage, max three open positions.
+- Worker requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and a separately generated high-entropy `WORKER_SECRET`. It authenticates with an exact bearer secret and returns 503 until configured. Do not place any secret in GitHub source or browser code.
+- Added `ae_paper_worker_lock` lease RPCs for single-run concurrency and `ae_paper_trade_events` unique per-user event keys for idempotent OPEN/CLOSE event recording. RPC execution is restricted to `service_role`; owner read-only RLS is applied to event rows.
+- Worker checks account profile role and active client access before processing. It uses optimistic updated_at checks before committing snapshots to avoid overwriting a concurrent browser save. Each invocation processes up to 25 oldest-updated accounts, rotates fairly as snapshots are committed, and uses a maximum 5-minute global lease.
+- Market feed is Yahoo Finance for indices and Binance public klines for crypto; this is delayed/unverified provider data, not an execution-grade feed. The worker only uses 1h completed candles. No broker orders, real funds, deposits, payments or custody.
+- **Not activated:** migration is staged in this PR only; Edge Function is not deployed; no worker secret configured; no cron/pg_net scheduler installed; no recurring job exists. Do not deploy/schedule until SQL migration is reviewed/applied, Deno function is validated, secret is configured by the project owner, feed/provider terms are reviewed, and acceptance tests pass.

@@ -62,3 +62,18 @@ See [`HANDOVER.md`](./HANDOVER.md) for the architecture, current production stat
 - If the production domain changes, update the CORS origin allowlist in `supabase/functions/client-dashboard/index.ts` and redeploy the Edge Function.
 - Enable and keep Supabase Auth leaked password protection ON. The current Supabase security advisor still reports it as disabled; enable it manually in Auth settings.
 - All account amounts are formatted in INR (₹) using the en-IN locale.
+
+## Investor paper-trading demo (V1)
+
+- Demo route: `/investor-demo` (Vercel rewrite to `investor-demo.html`).
+- The demo uses Supabase Auth email/password sign-in and checks `ae_profiles` before opening the terminal.
+- Approved investor accounts use `ae_profiles.role = 'client'` and must be linked to an existing `ae_clients.id` through `ae_profiles.client_id`. The linked client must be `status = 'ACTIVE'` and `access = true`. Admin accounts with `ae_profiles.role = 'admin'` may also enter the demo.
+- Admins continue to control investor access using the existing client record controls: set access false or status PAUSED to block the investor terminal. Restore ACTIVE + access true to re-enable.
+- To provision an investor: create their Auth user in Supabase Auth, then as an administrator create the matching `ae_profiles` row with role `client` and the correct client_id. Never share an admin password or publish investor credentials.
+- The paper engine demonstrates EMA 9/21 + RSI 14 signals, ATR-based stop placement, a 2R target model, 0.5% virtual risk per trade, a maximum of three open positions, and simulated transaction costs.
+- Demo capital starts at ₹10,00,000. Trades and simulated balances sync to the RLS-protected `ae_paper_accounts` table per authenticated user, with a browser-local recovery cache. This is a mutable paper-simulation snapshot, not an independently verified or broker-grade audit ledger.
+- Supported instruments are NIFTY 50, BANK NIFTY, BTC/USDT and ETH/USDT, using the existing delayed OHLCV endpoint and committed illustrative fallback data. Every display is labelled as delayed/illustrative. No broker connection, live order routing, deposits, custody or payments are enabled.
+- The paper engine is a product demonstration, not a verified strategy, performance record, investment recommendation or guarantee of returns.
+
+
+- Investor-only demo access is provisioned with `ae_profiles.role = 'investor'` and `client_id IS NULL`; this is separate from client subscription access and does not grant admin privileges. See HANDOVER.md §17.

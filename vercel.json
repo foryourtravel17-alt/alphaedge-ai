@@ -15,11 +15,15 @@
     {
       "source": "/api/bars",
       "destination": "/api/bars.js"
+    },
+    {
+      "source": "/investor-demo",
+      "destination": "/investor-demo.html"
     }
   ],
   "headers": [
     {
-      "source": "/(app.js|style.css|index.html|admin.html)",
+      "source": "/(app.js|style.css|index.html|admin.html|investor-demo.html|investor-demo.js|investor-demo.css)",
       "headers": [
         {
           "key": "Cache-Control",

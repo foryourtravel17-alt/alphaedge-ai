@@ -1,0 +1,57 @@
+'use strict';
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.AlphaEdgePaperEngine=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ const finite=n=>Number.isFinite(Number(n));
+ function adverseFill(reference,side,action,slippageRate){
+  if(!finite(reference)||Number(reference)<=0||!['BUY','SELL'].includes(side)||!['ENTRY','EXIT'].includes(action)||!finite(slippageRate)||slippageRate<0||slippageRate>=1)throw new Error('Invalid fill inputs');
+  const adverse=(side==='BUY')===(action==='ENTRY');
+  return Number(reference)*(1+(adverse?1:-1)*Number(slippageRate));
+ }
+ function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate){
+  if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1)return 0;
+  const perUnitRisk=stopDistance+entry*(2*feeRate+2*slippageRate);
+  return Number.isFinite(perUnitRisk)&&perUnitRisk>0?(equity*riskFraction)/perUnitRisk:0;
+ }
+ function ema(values,period){
+  if(!Array.isArray(values)||!Number.isInteger(period)||period<1||values.length<period||!values.every(finite))throw new Error('Invalid EMA input');
+  const k=2/(period+1),out=[];let prev=values.slice(0,period).reduce((a,b)=>a+Number(b),0)/period;
+  for(let i=0;i<period-1;i++)out.push(null);out.push(prev);
+  for(let i=period;i<values.length;i++){prev=Number(values[i])*k+prev*(1-k);out.push(prev);}return out;
+ }
+ function rsi(values,period=14){
+  if(!Array.isArray(values)||!Number.isInteger(period)||period<1||values.length<=period||!values.every(finite))throw new Error('Invalid RSI input');
+  let gain=0,loss=0;for(let i=1;i<=period;i++){const d=Number(values[i])-Number(values[i-1]);if(d>0)gain+=d;else loss-=d;}
+  let avgGain=gain/period,avgLoss=loss/period;
+  const value=()=>avgLoss===0?(avgGain===0?50:100):100-100/(1+avgGain/avgLoss);
+  let out=Array(period).fill(null);out.push(value());
+  for(let i=period+1;i<values.length;i++){const d=Number(values[i])-Number(values[i-1]);avgGain=(avgGain*(period-1)+Math.max(d,0))/period;avgLoss=(avgLoss*(period-1)+Math.max(-d,0))/period;out.push(value());}
+  return out;
+ }
+ function atr(bars,period=14){
+  if(!Array.isArray(bars)||!Number.isInteger(period)||period<1||bars.length<=period)throw new Error('Invalid ATR input');
+  const tr=[];for(let i=1;i<bars.length;i++){const b=bars[i],p=bars[i-1];if(![b.high,b.low,p.close].every(finite))throw new Error('Invalid ATR candle');tr.push(Math.max(Number(b.high)-Number(b.low),Math.abs(Number(b.high)-Number(p.close)),Math.abs(Number(b.low)-Number(p.close))));}
+  let value=tr.slice(0,period).reduce((a,b)=>a+b,0)/period;const out=Array(period).fill(null);out.push(value);
+  for(let i=period;i<tr.length;i++){value=(value*(period-1)+tr[i])/period;out.push(value);}return out;
+ }
+ function analyse(bars){
+  if(!Array.isArray(bars)||bars.length<25)throw new Error('At least 25 candles are required');
+  const closes=bars.map(b=>Number(b.close));if(!closes.every(v=>Number.isFinite(v)&&v>0))throw new Error('Invalid close series');
+  const fast=ema(closes,9),slow=ema(closes,21),rv=rsi(closes,14),av=atr(bars,14),last=bars.length-1;
+  const side=fast[last]>slow[last]&&rv[last]>=52?'BUY':fast[last]<slow[last]&&rv[last]<=48?'SELL':'HOLD';
+  const price=closes[last],strength=Math.min(99,Math.round(50+Math.abs(fast[last]-slow[last])/Math.max(price,.000001)*1000+Math.abs(rv[last]-50)*.6));
+  return {side,rsi:rv[last],emaFast:fast[last],emaSlow:slow[last],atr:av[last],price,bar:bars[last],strength};
+ }
+ function analyseSequence(bars,afterTime=0){
+  if(!Array.isArray(bars)||bars.length<25||!finite(afterTime)||Number(afterTime)<0)throw new Error('Invalid candle sequence');
+  if(Number(afterTime)===0)return [analyse(bars)];
+  const out=[];
+  for(let i=24;i<bars.length;i++){
+   if(Number(bars[i].time)>Number(afterTime))out.push(analyse(bars.slice(0,i+1)));
+  }
+  return out;
+ }
+ function netPnl(side,entry,exit,qty,feeRate){
+  if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
+  return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
+ }
+ return Object.freeze({adverseFill,sizeQuantity,netPnl,ema,rsi,atr,analyse,analyseSequence});
+});
