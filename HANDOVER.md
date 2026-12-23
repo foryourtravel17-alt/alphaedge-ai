@@ -264,3 +264,13 @@ This is a technical handover of the current implementation, not a claim that the
 - Investor terminal login now accepts `admin`, `client`, and `investor` profiles. Investor users have no `ae_clients` mapping and do not receive access to the client portal or admin controls.
 - Login page now offers password-reset email and recovery form. Reset redirect uses `/investor-demo.html`; Supabase Auth redirect allow-list must include the deployed origin for the email link to work.
 - Feature branch implementation and preview still require CI verification and browser sign-in acceptance. No PR merge or production deployment has been performed.
+
+
+## 18. Server-side paper worker — implementation staged, not activated
+
+- Added `supabase/functions/paper-worker/index.ts`: server-side 1h paper simulation for NIFTY, BANKNIFTY, BTCUSDT and ETHUSDT using completed provider candles only, EMA 9/21 + Wilder RSI 14 + ATR 14, 0.5% virtual risk, 1.5 ATR stop and 2R target, simulated fees/slippage, max three open positions.
+- Worker requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and a separately generated high-entropy `WORKER_SECRET`. It authenticates with an exact bearer secret and returns 503 until configured. Do not place any secret in GitHub source or browser code.
+- Added `ae_paper_worker_lock` lease RPCs for single-run concurrency and `ae_paper_trade_events` unique per-user event keys for idempotent OPEN/CLOSE event recording. RPC execution is restricted to `service_role`; owner read-only RLS is applied to event rows.
+- Worker checks account profile role and active client access before processing. It uses optimistic updated_at checks before committing snapshots to avoid overwriting a concurrent browser save.
+- Market feed is Yahoo Finance for indices and Binance public klines for crypto; this is delayed/unverified provider data, not an execution-grade feed. The worker only uses 1h completed candles. No broker orders, real funds, deposits, payments or custody.
+- **Not activated:** migration is staged in this PR only; Edge Function is not deployed; no worker secret configured; no cron/pg_net scheduler installed; no recurring job exists. Do not deploy/schedule until SQL migration is reviewed/applied, Deno function is validated, secret is configured by the project owner, feed/provider terms are reviewed, and acceptance tests pass.
