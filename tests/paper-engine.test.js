@@ -42,6 +42,14 @@ test('bar normalization sorts and deduplicates timestamps deterministically',()=
  const b={time:1,open:1,high:2,low:.5,close:1.5,volume:3};
  assert.deepEqual(engine.normalizeBars([a,b,a]),[b,a]);
 });
+test('fresh completed delayed provider bars are eligible only inside the maximum age window',()=>{
+ const bars=Array.from({length:30},(_,i)=>({time:1000+i*3600,open:100,high:101,low:99,close:100,volume:1}));
+ const closedAt=bars.at(-1).time+3600;
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt+1,3600),true);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt+3600*3,3600),true);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt+3600*3+1,3600),false);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt-1,3600),false);
+});
 test('fallback, stale, unfinished and insufficient data are never tradeable',()=>{
  const bars=Array.from({length:30},(_,i)=>({time:1000+i*60,open:100,high:101,low:99,close:100,volume:1}));
  assert.equal(engine.isTradeableData({source:'fallback',delayed:true,bars},3000,60),false);
