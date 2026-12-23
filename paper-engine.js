@@ -40,9 +40,18 @@
   const price=closes[last],strength=Math.min(99,Math.round(50+Math.abs(fast[last]-slow[last])/Math.max(price,.000001)*1000+Math.abs(rv[last]-50)*.6));
   return {side,rsi:rv[last],emaFast:fast[last],emaSlow:slow[last],atr:av[last],price,bar:bars[last],strength};
  }
+ function analyseSequence(bars,afterTime=0){
+  if(!Array.isArray(bars)||bars.length<25||!finite(afterTime)||Number(afterTime)<0)throw new Error('Invalid candle sequence');
+  if(Number(afterTime)===0)return [analyse(bars)];
+  const out=[];
+  for(let i=24;i<bars.length;i++){
+   if(Number(bars[i].time)>Number(afterTime))out.push(analyse(bars.slice(0,i+1)));
+  }
+  return out;
+ }
  function netPnl(side,entry,exit,qty,feeRate){
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,netPnl,ema,rsi,atr,analyse});
+ return Object.freeze({adverseFill,sizeQuantity,netPnl,ema,rsi,atr,analyse,analyseSequence});
 });
