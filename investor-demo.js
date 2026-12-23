@@ -11,7 +11,7 @@ const markets=[
  {symbol:'BTCUSDT',name:'BTC / USDT',venue:'CRYPTO'},
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
-const START=1000000,RISK=.005,FEE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
+const START=1000000,RISK=.005,FEE=.0005,SLIPPAGE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
 const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
@@ -101,16 +101,16 @@ async function fetchBars(symbol,tf){
 function openPaper(symbol,analysis){
  if(state.data.positions.length>=MAX_OPEN)return;
  const existing=state.data.positions.some(p=>p.symbol===symbol&&p.tf===state.tf);if(existing)return;
- const entry=analysis.price,stopDistance=Math.max(analysis.atr*1.5,entry*.002);
+ const reference=analysis.price,stopDistance=Math.max(analysis.atr*1.5,reference*.002),qty=window.AlphaEdgePaperEngine.sizeQuantity(state.data.startingCapital+state.data.realized+unrealized(),RISK,reference,stopDistance,FEE,SLIPPAGE),entry=window.AlphaEdgePaperEngine.adverseFill(reference,analysis.side,'ENTRY',SLIPPAGE);
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
- const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK,qty=Math.max(0,riskCash/stopDistance);
+ const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK;
  if(!Number.isFinite(qty)||qty<=0)return;
  const position={id:crypto.randomUUID(),symbol,tf:state.tf,side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:Number(analysis.bar.time),entryFee:entry*qty*FEE,riskCash};
  state.data.positions.push(position);state.data.lastBar[symbol+':'+state.tf]=Number(analysis.bar.time);saveData();
 }
 function closePaper(position,exit,reason,barTime){
- const gross=(position.side==='BUY'?exit-position.entry:position.entry-exit)*position.qty;
- const exitFee=exit*position.qty*FEE,net=gross-position.entryFee-exitFee;
+ const fill=window.AlphaEdgePaperEngine.adverseFill(exit,position.side,'EXIT',SLIPPAGE);
+ const net=window.AlphaEdgePaperEngine.netPnl(position.side,position.entry,fill,position.qty,FEE);
  state.data.realized+=net;
  state.data.history.unshift({id:position.id,symbol:position.symbol,side:position.side,entry:position.entry,exit,net,reason,openedAt:position.openedAt,closedAt:Date.now(),barTime});
  state.data.history=state.data.history.slice(0,100);
@@ -151,7 +151,7 @@ async function refreshAll(){
  }catch(e){setStatus('DATA UPDATE FAILED · '+e.message);}
  finally{state.busy=false;$('refreshBtn').disabled=false;}
 }
-function unrealized(){return state.data.positions.reduce((sum,p)=>{const mark=Number(p.mark||p.entry);const gross=(p.side==='BUY'?mark-p.entry:p.entry-mark)*p.qty;return sum+gross-p.entryFee-mark*p.qty*FEE;},0);}
+function unrealized(){return state.data.positions.reduce((sum,p)=>{const mark=Number(p.mark||p.entry);const fill=window.AlphaEdgePaperEngine.adverseFill(mark,p.side,'EXIT',SLIPPAGE);return sum+window.AlphaEdgePaperEngine.netPnl(p.side,p.entry,fill,p.qty,FEE);},0);}
 function renderMetrics(){
  const u=unrealized(),net=state.data.realized+u,equity=state.data.startingCapital+net,closed=state.data.history;
  $('startingCapital').textContent=money(state.data.startingCapital);$('equity').textContent=money(equity);$('realizedPnl').textContent=money(state.data.realized);$('openCount').textContent=String(state.data.positions.length);$('equityChange').textContent=(net>=0?'+':'')+money(net)+' net P&L';$('equityChange').className=net>=0?'ae-positive':'ae-negative';
@@ -162,7 +162,7 @@ function renderSignals(){
  $('signalList').innerHTML=markets.map(m=>{const s=state.signals[m.symbol];const side=s?.side||'WAIT';const cls=side==='BUY'?'buy':side==='SELL'?'sell':'hold';const sub=s?(s.detail||('RSI '+fmt(s.rsi,1)+' · '+(s.source||'—').toUpperCase())):'Waiting for market bars';return '<div class="ae-signal"><span><b>'+safe(m.name)+'</b><small>'+safe(m.venue)+' · '+safe(sub)+'</small></span><strong class="'+cls+'">'+safe(side)+'</strong></div>';}).join('');
 }
 function renderPositions(){
- const rows=state.data.positions.map(p=>{const mark=Number(p.mark||p.entry),pnl=(p.side==='BUY'?mark-p.entry:p.entry-mark)*p.qty-p.entryFee-mark*p.qty*FEE;return '<tr><td>'+safe(p.symbol)+'</td><td>'+safe(p.tf||'1h')+'</td><td class="'+(p.side==='BUY'?'ae-positive':'ae-negative')+'">'+p.side+'</td><td>'+fmt(p.entry,2)+'</td><td>'+fmt(mark,2)+'</td><td>'+fmt(p.stop,2)+' / '+fmt(p.target,2)+'</td><td class="'+(pnl>=0?'ae-positive':'ae-negative')+'">'+(pnl>=0?'+':'')+money(pnl)+'</td></tr>';}).join('');
+ const rows=state.data.positions.map(p=>{const mark=Number(p.mark||p.entry),fill=window.AlphaEdgePaperEngine.adverseFill(mark,p.side,'EXIT',SLIPPAGE),pnl=window.AlphaEdgePaperEngine.netPnl(p.side,p.entry,fill,p.qty,FEE);return '<tr><td>'+safe(p.symbol)+'</td><td>'+safe(p.tf||'1h')+'</td><td class="'+(p.side==='BUY'?'ae-positive':'ae-negative')+'">'+p.side+'</td><td>'+fmt(p.entry,2)+'</td><td>'+fmt(mark,2)+'</td><td>'+fmt(p.stop,2)+' / '+fmt(p.target,2)+'</td><td class="'+(pnl>=0?'ae-positive':'ae-negative')+'">'+(pnl>=0?'+':'')+money(pnl)+'</td></tr>';}).join('');
  $('positionsBody').innerHTML=rows||'<tr><td colspan="7" class="ae-empty">No open paper positions.</td></tr>';
 }
 function renderHistory(){
