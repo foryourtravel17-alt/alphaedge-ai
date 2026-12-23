@@ -79,6 +79,75 @@
   if(!finite(startingCapital)||!finite(realizedPnl)||startingCapital<=0)return 0;
   return Math.max(0,startingCapital+realizedPnl);
  }
+
+ function simulateReplay(bars){
+  const series=normalizeBars(bars);
+  if(series.length<25)throw new Error('At least 25 valid synthetic candles are required for replay');
+  const startingCapital=1000000,riskFraction=.005,feeRate=.0005,slippageRate=.0005,stopAtrMultiple=1.5,targetMultiple=2;
+  let realized=0,position=null,peak=startingCapital,maxDrawdown=0;
+  const trades=[],equityCurve=[];
+  const sequence=analyseSequence(series,series[0].time);
+  for(const analysis of sequence){
+   const bar=analysis.bar,barTime=Number(bar.time);
+   if(position&&barTime>position.openedBar){
+    let exit=null,reason='';
+    if(position.side==='BUY'){
+     if(Number(bar.low)<=position.stop){exit=position.stop;reason='STOP LOSS';}
+     else if(Number(bar.high)>=position.target){exit=position.target;reason='TARGET';}
+    }else{
+     if(Number(bar.high)>=position.stop){exit=position.stop;reason='STOP LOSS';}
+     else if(Number(bar.low)<=position.target){exit=position.target;reason='TARGET';}
+    }
+    if(exit!==null){
+     const fill=adverseFill(exit,position.side,'EXIT',slippageRate);
+     const net=netPnl(position.side,position.entry,fill,position.qty,feeRate);
+     realized+=net;
+     trades.push({side:position.side,entry:position.entry,exit:fill,qty:position.qty,net,reason,openedBar:position.openedBar,closedBar:barTime});
+     position=null;
+    }
+   }
+   if(!position&&analysis.side!=='HOLD'){
+    const equity=sizingEquity(startingCapital,realized);
+    const stopDistance=Math.max(Number(analysis.atr)*stopAtrMultiple,Number(analysis.price)*.002);
+    const entry=adverseFill(Number(analysis.price),analysis.side,'ENTRY',slippageRate);
+    const qty=sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate,0);
+    if(Number.isFinite(qty)&&qty>0){
+     const stop=analysis.side==='BUY'?entry-stopDistance:entry+stopDistance;
+     const target=analysis.side==='BUY'?entry+stopDistance*targetMultiple:entry-stopDistance*targetMultiple;
+     position={side:analysis.side,entry,mark:entry,stop,target,qty,openedBar:barTime};
+    }
+   }
+   if(position)position.mark=Number(analysis.price);
+   const unrealized=position?netPnl(position.side,position.entry,adverseFill(position.mark,position.side,'EXIT',slippageRate),position.qty,feeRate):0;
+   const equity=startingCapital+realized+unrealized;
+   peak=Math.max(peak,equity);
+   const drawdown=peak>0?(peak-equity)/peak*100:0;
+   maxDrawdown=Math.max(maxDrawdown,drawdown);
+   equityCurve.push({time:barTime,equity,realized,drawdownPct:drawdown});
+  }
+  const unrealized=position?netPnl(position.side,position.entry,adverseFill(position.mark,position.side,'EXIT',slippageRate),position.qty,feeRate):0;
+  const wins=trades.filter(t=>t.net>0),losses=trades.filter(t=>t.net<0);
+  const grossWin=wins.reduce((sum,t)=>sum+t.net,0),grossLoss=Math.abs(losses.reduce((sum,t)=>sum+t.net,0));
+  const average=items=>items.length?items.reduce((sum,t)=>sum+t.net,0)/items.length:0;
+  return {
+   mode:'synthetic_fixture_replay',
+   startingCapital,
+   realizedPnl:realized,
+   unrealizedPnl:unrealized,
+   endingEquity:startingCapital+realized+unrealized,
+   closedTrades:trades.length,
+   wins:wins.length,
+   losses:losses.length,
+   winRatePct:trades.length?wins.length/trades.length*100:0,
+   averageWin:average(wins),
+   averageLoss:average(losses),
+   profitFactor:grossLoss?grossWin/grossLoss:null,
+   maxDrawdownPct:maxDrawdown,
+   openPosition:position?{side:position.side,entry:position.entry,mark:position.mark,stop:position.stop,target:position.target,qty:position.qty}:null,
+   trades,
+   equityCurve
+  };
+ }
  function eventKey(userId,symbol,timeframe,barTime,eventType){
   if(![userId,symbol,timeframe,eventType].every(x=>typeof x==='string'&&x.length>0)||!finite(barTime)||barTime<=0)throw new Error('Invalid event identity');
   return [userId,symbol,timeframe,String(barTime),eventType].join(':');
@@ -94,5 +163,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,validBar,normalizeBars,isTradeableData,eventKey,positionKey,isOwnerAccount});
+ return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,validBar,normalizeBars,isTradeableData,eventKey,positionKey,isOwnerAccount});
 });
