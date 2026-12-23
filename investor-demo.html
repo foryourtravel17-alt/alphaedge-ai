@@ -59,12 +59,24 @@
       <div class="ae-risk-grid"><div><small>RISK PER TRADE</small><b>0.50% of virtual equity</b></div><div><small>MAX OPEN POSITIONS</small><b>3 across all markets</b></div><div><small>RISK / REWARD</small><b>1 : 2 target model</b></div><div><small>SIMULATED COST</small><b>0.05% per side</b></div></div>
       <p class="ae-footnote">The engine evaluates the latest completed/available candle on refresh. It will not send orders to an exchange or broker. Browser-local demo history is specific to this signed-in browser.</p>
     </section>
+    <section class="ae-panel ae-analytics">
+      <div class="ae-panel-head"><div><span class="ae-kicker">ACCOUNT INTELLIGENCE</span><h2>Performance &amp; risk analytics</h2><p class="ae-panel-sub">Calculated from simulated trade history and open positions.</p></div><span class="ae-chart-badge">SIMULATION · NOT AUDITED</span></div>
+      <div class="ae-analytics-grid">
+        <article><small>CLOSED TRADES</small><strong id="analyticsTrades">0</strong><span id="analyticsWinLoss">0 wins · 0 losses</span></article>
+        <article><small>AVERAGE WIN</small><strong id="analyticsAvgWin">₹0.00</strong><span>Net, after simulated costs</span></article>
+        <article><small>AVERAGE LOSS</small><strong id="analyticsAvgLoss">₹0.00</strong><span>Net, after simulated costs</span></article>
+        <article><small>PROFIT FACTOR</small><strong id="analyticsProfitFactor">—</strong><span>Gross wins ÷ gross losses</span></article>
+        <article><small>OPEN RISK</small><strong id="analyticsOpenRisk">₹0.00</strong><span id="analyticsRiskPct">0% of simulated equity</span></article>
+        <article><small>GROSS EXPOSURE</small><strong id="analyticsExposure">₹0.00</strong><span>Entry notional of open positions</span></article>
+      </div>
+      <div class="ae-analytics-foot"><span id="analyticsUpdated">Analytics update after each paper refresh.</span><button id="exportCsvBtn" class="ae-btn ae-btn-small" type="button">EXPORT TRADE CSV</button></div>
+    </section>
     <section class="ae-panel">
       <div class="ae-panel-head"><div><span class="ae-kicker">PORTFOLIO</span><h2>Open positions</h2></div><span class="ae-count" id="positionCount">0 OPEN</span></div>
       <div class="ae-table-wrap"><table><thead><tr><th>MARKET</th><th>TIMEFRAME</th><th>SIDE</th><th>ENTRY</th><th>MARK</th><th>STOP / TARGET</th><th>UNREALIZED P&amp;L</th></tr></thead><tbody id="positionsBody"><tr><td colspan="7" class="ae-empty">No open paper positions.</td></tr></tbody></table></div>
     </section>
     <section class="ae-panel">
-      <div class="ae-panel-head"><div><span class="ae-kicker">AUDIT TRAIL</span><h2>Paper trade history</h2></div><span class="ae-count" id="tradeCount">0 CLOSED</span></div>
+      <div class="ae-panel-head ae-history-head"><div><span class="ae-kicker">AUDIT TRAIL</span><h2>Paper trade history</h2><p class="ae-panel-sub">Filter and export the latest 100 closed paper trades.</p></div><div class="ae-history-tools"><select id="historyMarket" aria-label="Filter history by market"><option value="ALL">ALL MARKETS</option><option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option><option value="BTCUSDT">BTCUSDT</option><option value="ETHUSDT">ETHUSDT</option></select><select id="historyResult" aria-label="Filter history by result"><option value="ALL">ALL RESULTS</option><option value="WIN">WINS</option><option value="LOSS">LOSSES</option></select><span class="ae-count" id="tradeCount">0 CLOSED</span></div></div>
       <div class="ae-table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>SIDE</th><th>ENTRY → EXIT</th><th>EXIT REASON</th><th>NET P&amp;L</th></tr></thead><tbody id="historyBody"><tr><td colspan="6" class="ae-empty">No closed paper trades yet.</td></tr></tbody></table></div>
     </section>
     <footer class="ae-footer">ALPHAEDGE AI · INVESTOR DEMO · PAPER TRADING ONLY · <a href="/terms">TERMS</a></footer>
