@@ -216,3 +216,17 @@ A green static smoke check does not test a signed-in admin session, a private cl
 **Still owner-dependent:** legal/compliance approval, verified payment details, support contact, leaked-password protection setting (plan-dependent), and real mobile/admin/client browser acceptance.
 
 This is a technical handover of the current implementation, not a claim that the business is ready to accept funds or that all legal/commercial obligations have been completed.
+
+
+## 14. Investor paper-trading demo V1 — feature branch
+
+- Feature branch: `feature/investor-paper-trading-v1`.
+- New route: `/investor-demo`, served by `investor-demo.html`.
+- New files: `investor-demo.html`, `investor-demo.css`, and `investor-demo.js`.
+- Sign-in uses Supabase Auth. The frontend checks `ae_profiles.role`; investor/client users must have a `client_id` mapping to an existing `ae_clients` record with `status = ACTIVE` and `access = true`. Admin role users may also enter.
+- Existing admin client controls remain the access gate: pausing the linked client or disabling access blocks the demo on the next authentication check.
+- Paper engine: EMA 9/21 trend alignment + RSI 14 confirmation, ATR x 1.5 stop, 2R target, 0.5% virtual equity risk per trade, max three simultaneous positions, and illustrative 0.05% per-side simulated cost.
+- Supported markets are the four currently allowlisted bars symbols: NIFTY, BANKNIFTY, BTCUSDT and ETHUSDT. Timeframes available in the demo are 15m, 1h and 1d. Market bars remain delayed or fallback illustrative data.
+- Starting virtual capital is ₹10,00,000. V1 paper trades and P&L persist only in browser localStorage scoped to the Auth user. They are not server-persisted, cross-device synced, independently audited, or suitable as investor statements.
+- No broker API, live execution, real capital, payment, custody, or payout functionality was added. The new demo is isolated from the existing client portal and does not change `app.js`, client-dashboard Edge Function v10, database schema, or payments.
+- CI adds syntax and feature-guard checks plus the investor route to route validation. Production deployment and investor acceptance remain pending PR review/merge and Vercel deployment.
