@@ -2,14 +2,14 @@
 'use strict';
 const SUPABASE_URL='https://qyeugkptuslyygadwiho.supabase.co';
 const SUPABASE_KEY='sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
-// Add the Cloudflare Turnstile Site Key here after creating the free widget.
-const TURNSTILE_SITE_KEY='REPLACE_WITH_CLOUDFLARE_TURNSTILE_SITE_KEY';
+// Cloudflare Turnstile public site key. The secret key belongs only in Supabase Auth CAPTCHA settings.
+const TURNSTILE_SITE_KEY='0x4AAAAAAG-jk-XtTMqhyCCS';
 const supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let captchaToken='',widgetId=null;
 function message(value,good=false){$('message').textContent=value;$('message').style.color=good?'var(--green)':'var(--amber)';}
 function readyCaptcha(){
- if(!TURNSTILE_SITE_KEY||TURNSTILE_SITE_KEY.startsWith('REPLACE_')){
+ if(!TURNSTILE_SITE_KEY){
   $('captchaHint').textContent='Setup required: add the Cloudflare Turnstile Site Key to demo-account.js.';
   $('sendBtn').disabled=true;return;
  }
@@ -33,7 +33,7 @@ $('emailForm').addEventListener('submit',async event=>{
 });
 $('otpForm').addEventListener('submit',async event=>{
  event.preventDefault();const email=$('email').value.trim().toLowerCase(),token=$('otp').value.trim();
- if(!/^\d{6}$/.test(token)){message('Enter the six-digit code from your email.');return;}
+ if(!/^\\d{6}$/.test(token)){message('Enter the six-digit code from your email.');return;}
  $('verifyBtn').disabled=true;$('verifyBtn').textContent='VERIFYING…';
  try{
   const {data,error}=await supabase.auth.verifyOtp({email,token,type:'email'});
