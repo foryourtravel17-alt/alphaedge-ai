@@ -71,7 +71,7 @@ async function enter(user){
  const access=await validateAccess(user);
  state.user=user;state.profile=access.profile;state.client=access.client;
  state.accountKey='alphaedge-paper-v1:'+user.id;
- state.data=loadData();state.auto=state.data.auto!==false;
+ state.data=await loadData();state.auto=state.data.auto!==false;
  $('welcomeText').textContent=(access.client?.name||user.email||'AlphaEdge administrator')+' · authenticated paper account';
  showTerminal();renderAll();await refreshAll();
  if(state.timer)clearInterval(state.timer);
