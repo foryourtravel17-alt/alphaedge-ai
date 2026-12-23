@@ -2,7 +2,7 @@ const PROJECT_URL=Deno.env.get("SUPABASE_URL")||"";
 const SERVICE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const WORKER_SECRET=Deno.env.get("WORKER_SECRET")||"";
 const SYMBOLS=["NIFTY","BANKNIFTY","BTCUSDT","ETHUSDT"];
-const TF="1h",TF_SECONDS=3600,FEE=.0005,SLIPPAGE=.0005,RISK=.005,MAX_OPEN=3;
+const TF="1h",TF_SECONDS=3600,MAX_BAR_AGE_SECONDS=TF_SECONDS*3,FEE=.0005,SLIPPAGE=.0005,RISK=.005,MAX_OPEN=3;
 type Bar={time:number;open:number;high:number;low:number;close:number;volume:number};
 type EventRow={event_key:string;event_type:"OPEN"|"CLOSE";symbol:string;timeframe:string;bar_time:number;payload:Record<string,unknown>};
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
@@ -16,12 +16,12 @@ function pnl(side:"BUY"|"SELL",entry:number,exit:number,qty:number){return (side
 function valid(b:Bar){return [b.time,b.open,b.high,b.low,b.close,b.volume].every(finite)&&b.time>0&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);}
 async function getBars(symbol:string):Promise<Bar[]>{
  const crypto=symbol==="BTCUSDT"||symbol==="ETHUSDT";
- const url=crypto?"https://api.binance.com/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120":"https://query1.finance.yahoo.com/v8/finance/chart/"+(symbol==="NIFTY"?"%5ENSEI":"%5ENSEBANK")+"?interval=60m&range=1mo";
+ const url=crypto?"https://data-api.binance.vision/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120":"https://query1.finance.yahoo.com/v8/finance/chart/"+(symbol==="NIFTY"?"%5ENSEI":"%5ENSEBANK")+"?interval=60m&range=1mo";
  const r=await fetch(url,{signal:AbortSignal.timeout(8000),headers:{accept:"application/json"}});if(!r.ok)throw new Error("market_data_unavailable");const raw=await r.json();
  let rows:Bar[];
  if(crypto)rows=raw.map((x:number[])=>({time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4],volume:+x[5]}));
  else{const q=raw?.chart?.result?.[0];if(!q?.timestamp||!q?.indicators?.quote?.[0])throw new Error("market_data_unavailable");const z=q.indicators.quote[0];rows=q.timestamp.map((t:number,i:number)=>({time:t,open:z.open[i],high:z.high[i],low:z.low[i],close:z.close[i],volume:z.volume[i]??0}));}
- const now=Math.floor(Date.now()/1000);const done=rows.filter(valid).filter(b=>b.time+TF_SECONDS<=now-TF_SECONDS).sort((a,b)=>a.time-b.time);
+ const now=Math.floor(Date.now()/1000);const done=rows.filter(valid).filter(b=>b.time+TF_SECONDS<=now&&now-(b.time+TF_SECONDS)<=MAX_BAR_AGE_SECONDS).sort((a,b)=>a.time-b.time);
  if(done.length<25)throw new Error("insufficient_completed_market_bars");return done.slice(-120);
 }
 async function db(path:string,init:RequestInit={}){const r=await fetch(PROJECT_URL+"/rest/v1/"+path,{...init,headers:{apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,"content-type":"application/json",...(init.headers||{})},cache:"no-store"});if(!r.ok)throw new Error("database_request_failed_"+r.status);return r.status===204?null:r.json();}
@@ -37,8 +37,15 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[]){
    if(exit!==null)closePos(s,p,exit,reason,t,events);
   }
   if(s.auto!==false&&a.side!=="HOLD"&&s.positions.length<MAX_OPEN&&!s.positions.some((p:any)=>p.symbol===symbol&&p.tf===TF)){
-   const equity=Number(s.startingCapital||1000000)+Number(s.realized||0),distance=Math.max(a.atr*1.5,a.price*.002),qty=equity*RISK/(distance+a.price*(2*FEE+2*SLIPPAGE));
-   if(Number.isFinite(qty)&&qty>0){const entry=fill(a.price,a.side,true),stop=a.side==="BUY"?entry-distance:entry+distance,target=a.side==="BUY"?entry+distance*2:entry-distance*2;
+   // Conservative virtual equity excludes unrealized gains; open positions consume cash notional.
+   const equity=Math.max(0,Number(s.startingCapital||1000000)+Number(s.realized||0));
+   const currentExposure=s.positions.reduce((sum,p)=>sum+Math.max(0,Number(p.qty)||0)*Math.max(0,Number(p.entry)||0),0);
+   const distance=Math.max(a.atr*1.5,a.price*.002),entry=fill(a.price,a.side,true);
+   const perUnitRisk=distance+entry*(2*FEE+2*SLIPPAGE);
+   const riskQty=perUnitRisk>0?(equity*RISK)/perUnitRisk:0;
+   const cashQty=entry>0?Math.max(0,equity-currentExposure)/entry:0;
+   const qty=Math.max(0,Math.min(riskQty,cashQty));
+   if(Number.isFinite(qty)&&qty>0){const stop=a.side==="BUY"?entry-distance:entry+distance,target=a.side==="BUY"?entry+distance*2:entry-distance*2;
     const p={id:crypto.randomUUID(),symbol,tf:TF,side:a.side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:t,entryFee:entry*qty*FEE,riskCash:equity*RISK};s.positions.push(p);events.push({event_key:p.id+":OPEN:"+t,event_type:"OPEN",symbol,timeframe:TF,bar_time:t,payload:p});}
   }
   s.lastBar=s.lastBar||{};s.lastBar[key]=t;
