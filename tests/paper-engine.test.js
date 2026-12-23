@@ -90,3 +90,25 @@ test('owner-only access requires the exact designated admin identity',()=>{
  assert.equal(engine.isOwnerAccount(owner,investor,'foryourtravel17@gmail.com'),false);
  assert.equal(engine.isOwnerAccount({email:' ForyourTravel17@GMAIL.com '},admin,'foryourtravel17@gmail.com'),true);
 });
+
+test('synthetic fixture replay is deterministic and reports auditable risk metrics',()=>{
+ const bars=Array.from({length:240},(_,i)=>{
+  const close=100+i*.025+5*Math.sin(i/5)+2*Math.sin(i/17);
+  const previous=i?100+(i-1)*.025+5*Math.sin((i-1)/5)+2*Math.sin((i-1)/17):close;
+  return {time:1700000000+i*3600,open:previous,high:Math.max(previous,close)+1,low:Math.min(previous,close)-1,close,volume:1000+i};
+ });
+ const first=engine.simulateReplay(bars),second=engine.simulateReplay(bars);
+ assert.deepEqual(first,second);
+ assert.equal(first.mode,'synthetic_fixture_replay');
+ assert.equal(first.startingCapital,1000000);
+ assert.equal(first.equityCurve.length,216);
+ assert.ok(Number.isFinite(first.endingEquity));
+ assert.ok(Number.isFinite(first.maxDrawdownPct));
+ assert.ok(first.maxDrawdownPct>=0);
+ assert.ok(first.trades.every(t=>Number.isFinite(t.net)&&t.qty>0&&['BUY','SELL'].includes(t.side)));
+ assert.ok(first.trades.every(t=>t.closedBar>t.openedBar));
+});
+test('synthetic replay rejects insufficient and malformed candle histories',()=>{
+ assert.throws(()=>engine.simulateReplay(Array(24).fill({time:1,open:1,high:2,low:1,close:1.5,volume:1})));
+ assert.throws(()=>engine.simulateReplay(null));
+});
