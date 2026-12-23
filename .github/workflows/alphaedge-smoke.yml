@@ -176,6 +176,9 @@ jobs:
           grep -q "symbol+':'+state.tf" investor-demo.js
           grep -q 'tf:state.tf' investor-demo.js
           grep -q 'x.tf===state.tf' investor-demo.js
+          grep -q "TF_SECONDS\[state.tf\]" investor-demo.js
+          grep -q 'Insufficient completed candles' investor-demo.js
+          grep -q 'p.symbol===symbol&&p.tf===state.tf' investor-demo.js
           grep -q 'TIMEFRAME' investor-demo.html
           grep -q 'ae_paper_accounts' investor-demo.js
           grep -q 'CLOUD SYNCED' investor-demo.js
