@@ -57,7 +57,20 @@
     <section class="ae-panel ae-execution">
       <div class="ae-panel-head"><div><span class="ae-kicker">AUTOMATED SIMULATION</span><h2>Paper execution control</h2></div><div class="ae-exec-actions"><span id="engineState" class="ae-flag">AUTO PAPER: ON</span><button id="autoToggle" class="ae-btn ae-btn-small" type="button">PAUSE ENGINE</button></div></div>
       <div class="ae-risk-grid"><div><small>RISK PER TRADE</small><b>0.50% of virtual equity</b></div><div><small>MAX OPEN POSITIONS</small><b>3 across all markets</b></div><div><small>RISK / REWARD</small><b>1 : 2 target model</b></div><div><small>SIMULATED COST</small><b>0.05% per side</b></div></div>
-      <p class="ae-footnote">The owner-only engine replays committed synthetic candles once, then processes only unseen fixture candles. It never calls a market-data provider and never sends orders to a broker or exchange.</p>
+      <div class="ae-replay-actions"><div><b>ACCOUNT SAFETY</b><span>Export a backup before resetting the saved owner simulation. Reset replays the currently selected timeframe only.</span></div><div><button id="backupAccountBtn" class="ae-btn ae-btn-small" type="button">DOWNLOAD BACKUP</button><button id="resetReplayBtn" class="ae-btn ae-btn-small ae-btn-danger" type="button">BACKUP + RESET &amp; REPLAY</button></div></div>
+      <p class="ae-footnote">The owner-only engine replays committed synthetic candles once, then processes only unseen fixture candles. It never calls a market-data provider and never sends orders to a broker or exchange. Reset is limited to this simulated paper account; it does not affect broker/exchange accounts or real funds.</p>
+    </section>
+    <section class="ae-panel ae-replay-lab">
+      <div class="ae-panel-head"><div><span class="ae-kicker">RESEARCH WORKBENCH / ISOLATED RUN</span><h2>Deterministic replay lab</h2><p class="ae-panel-sub">Run any committed synthetic fixture through the same EMA 9 / 21, RSI 14, ATR stop and 2R target engine without changing your saved account.</p></div><span class="ae-chart-badge">SYNTHETIC · NOT PERFORMANCE EVIDENCE</span></div>
+      <div class="ae-controls ae-replay-controls"><label>MARKET<select id="replayMarket"><option value="NIFTY">NIFTY 50</option><option value="BANKNIFTY">BANK NIFTY</option><option value="BTCUSDT">BTC / USDT</option><option value="ETHUSDT">ETH / USDT</option></select></label><label>TIMEFRAME<select id="replayTimeframe"><option value="15m">15 MIN</option><option value="1h" selected>1 HOUR</option><option value="1d">1 DAY</option></select></label><button id="runReplayBtn" class="ae-btn ae-btn-primary ae-btn-small" type="button">RUN FIXTURE REPLAY</button><span id="replayStatus" class="ae-flag">READY · ACCOUNT ISOLATED</span></div>
+      <div class="ae-replay-metrics">
+        <article><small>CLOSED SIMULATED TRADES</small><strong id="replayTrades">—</strong><span id="replayWinLoss">No replay run yet</span></article>
+        <article><small>ENDING VIRTUAL EQUITY</small><strong id="replayEquity">—</strong><span>₹10,00,000 starting capital</span></article>
+        <article><small>NET REALIZED P&amp;L</small><strong id="replayPnl">—</strong><span>After simulated fees and slippage</span></article>
+        <article><small>MAX MARK-TO-MARKET DRAWDOWN</small><strong id="replayDrawdown">—</strong><span>Calculated on the synthetic sequence</span></article>
+      </div>
+      <div class="ae-table-wrap"><table><thead><tr><th>FIXTURE BAR OPENED</th><th>SIDE</th><th>ENTRY</th><th>EXIT</th><th>EXIT RULE</th><th>NET SIMULATED P&amp;L</th></tr></thead><tbody id="replayAuditBody"><tr><td colspan="6" class="ae-empty">Choose a market and timeframe, then run a replay.</td></tr></tbody></table></div>
+      <p class="ae-footnote">The replay lab is ephemeral and does not write to Supabase or the saved paper account. Synthetic fixture timestamps are sequence markers, not exchange timestamps. Results cannot establish a real-world win rate, expected return or strategy edge.</p>
     </section>
     <section class="ae-panel ae-analytics">
       <div class="ae-panel-head"><div><span class="ae-kicker">ACCOUNT INTELLIGENCE</span><h2>Performance &amp; risk analytics</h2><p class="ae-panel-sub">Calculated from simulated trade history and open positions.</p></div><span class="ae-chart-badge">SIMULATION · NOT AUDITED</span></div>
