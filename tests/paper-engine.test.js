@@ -57,3 +57,12 @@ test('event keys and position identities isolate user, symbol and timeframe',()=
  assert.equal(engine.positionKey('NIFTY','1h'),'NIFTY:1h');
  assert.notEqual(engine.positionKey('NIFTY','1h'),engine.positionKey('NIFTY','15m'));
 });
+
+test('aggregate exposure cap uses only remaining virtual equity',()=>{
+ const equity=1000,price=100,stop=1;
+ const first=engine.sizeQuantity(equity,.005,price,stop,.0005,.0005,0);
+ assert.ok(first*price<=equity+1e-9);
+ const second=engine.sizeQuantity(equity,.005,price,stop,.0005,.0005,first*price);
+ assert.ok((first+second)*price<=equity+1e-7);
+ assert.equal(engine.sizeQuantity(equity,.005,price,stop,.0005,.0005,equity),0);
+});
