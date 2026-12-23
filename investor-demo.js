@@ -18,7 +18,7 @@ const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stamp=t=>new Date(Number(t)*1000).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 function freshData(){return {startingCapital:START,realized:0,positions:[],history:[],lastBar:{},auto:true,updatedAt:null};}
-function loadData(){try{const raw=localStorage.getItem(state.accountKey);const parsed=raw?JSON.parse(raw):null;if(!parsed||!Array.isArray(parsed.positions)||!Array.isArray(parsed.history))return freshData();const data={...freshData(),...parsed};if(!data.lastBar||typeof data.lastBar!=='object'||Array.isArray(data.lastBar))data.lastBar={};return data;}catch(_){return freshData();}}
+function loadData(){try{const raw=localStorage.getItem(state.accountKey);const parsed=raw?JSON.parse(raw):null;if(!parsed||!Array.isArray(parsed.positions)||!Array.isArray(parsed.history))return freshData();const data={...freshData(),...parsed};if(!data.lastBar||typeof data.lastBar!=='object'||Array.isArray(data.lastBar))data.lastBar={};data.positions=data.positions.map(p=>p&&typeof p==='object'?{...p,tf:p.tf||'1h'}:p);return data;}catch(_){return freshData();}}
 function saveData(){try{state.data.auto=state.auto;localStorage.setItem(state.accountKey,JSON.stringify(state.data));}catch(_){setStatus('LOCAL STORAGE FULL · HISTORY NOT SAVED');}}
 function setStatus(text){$('dataStatus').textContent=text;}
 function showLogin(error=''){ $('loginView').classList.remove('hidden');$('terminalView').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginError').textContent=error; }
@@ -85,7 +85,7 @@ function closePaper(position,exit,reason,barTime){
 }
 function processMarket(symbol,bars,analysis){
  const bar=analysis.bar,barTime=Number(bar.time);
- for(const p of [...state.data.positions].filter(x=>x.symbol===symbol&&(!x.tf||x.tf===state.tf))){
+ for(const p of [...state.data.positions].filter(x=>x.symbol===symbol&&x.tf===state.tf)){
   p.mark=analysis.price;
   if(barTime<=p.openedBar)continue;
   let exit=null,reason='';
