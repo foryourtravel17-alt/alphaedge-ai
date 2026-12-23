@@ -187,3 +187,15 @@ jobs:
           grep -q 'ae_paper_accounts_read_owner_or_admin' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
           grep -q 'ae_paper_accounts_insert_active_owner' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
           grep -q 'No real orders' investor-demo.html
+
+  paper-engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check paper engine syntax
+        run: node --check paper-engine.js
+      - name: Run deterministic paper engine tests
+        run: node --test tests/paper-engine.test.js
