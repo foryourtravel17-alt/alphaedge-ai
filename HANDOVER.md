@@ -29,6 +29,7 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 |---|---|
 | `index.html`, `app.js`, `style.css`, `charts.js` | Client terminal, monochrome responsive visual layer, vanilla-canvas market charts, request forms and client-side states |
 | `admin.html` | Supabase Auth admin sign-in, client management, private-link issuance/rotation, payment settings and request review |
+| `investor-preview.html`, `investor-preview.js`, `investor-preview.css` | Public investor product overview and read-only synthetic replay showcase; no investor login, investment solicitation, or live data |
 | `terms.html` | Public terms page; draft wording requires legal review before commercial use |
 | `vercel.json` | Clean routes and no-store cache headers |
 | `supabase/migrations/` | Database schema, RLS, role bootstrap, token security, payment settings and request workflow |
@@ -43,7 +44,9 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 - `/d?id=CLIENT_ID&t=PRIVATE_TOKEN` — private client dashboard.
 - `/a-x7k2` — admin console.
 - `/terms` — terms page.
-- `/api/bars?symbol=NIFTY&tf=1d` — delayed bars JSON; supported symbols: NIFTY, BANKNIFTY, BTCUSDT, ETHUSDT; supported timeframes: 5m, 15m, 1h, 1d.
+- `/api/bars?symbol=NIFTY&tf=1d` — synthetic fixture JSON only; `executionEligible` is always false.
+- `/investor-preview` — public product overview, build-status disclosures, roadmap and synthetic replay showcase.
+- `/investor-demo` — private owner-only paper simulator and replay workbench.
 
 The private client URL is a bearer credential. Anyone who obtains a valid link may access that client's permitted dashboard data. Keep links private and rotate a link immediately if it is exposed or lost.
 
@@ -135,6 +138,10 @@ No payment gateway, webhook, automatic payment verification, refund automation o
 - `/api/bars` now serves only committed synthetic fixtures. It has no Yahoo Finance or Binance network requests and always returns `source: illustrative` with `executionEligible: false`. The server-side paper worker also fails closed with `MARKET_DATA_APPROVED=false`.
 - The private `/investor-demo` simulator is now owner-only: the frontend requires the designated admin role and exact owner email, while the staged RLS migration restricts read/insert/update to that same owner identity and requires `client_id is null`. Client and investor accounts are not eligible.
 - Both the private simulator and client-facing chart renderer load only committed `data/bars/*.json` fixtures. The private simulator reads the files directly; the client charts read the same fixtures directly; neither calls `/api/bars` or any external provider. The API route is also fixture-only. These sequences are synthetic illustrations, not verified historical or live market data. The owner engine replays each fixture once and then advances only when unseen fixture candles exist.
+- The new public `/investor-preview` page presents product architecture, current build status, synthetic replay, open regulatory/data/partner gates, and a staged roadmap. It contains no customer, revenue, backtest, partnership or approval claim that has not been verified.
+- The owner-only terminal includes an isolated replay lab that does not write to the saved account, plus a backup-before-reset action for the saved synthetic paper account. Reset is explicit and requires confirmation.
+- Synthetic fixture timestamps are treated as replay sequence markers by the simulator; they are not compared with the wall clock or represented as exchange timestamps. The replay engine uses deterministic bar order, adverse fills, 0.05% per-side fee and slippage assumptions, 0.5% virtual risk sizing, ATR-based stops and a 2R target. These are software-test mechanics, not evidence of profitability.
+- India retail-algo readiness is a future partner-led workstream. No SEBI registration, exchange approval, broker empanelment, data rights or signed partnership is claimed. See the investor preview and its linked official SEBI/NSE references; obtain qualified legal review before commercial or customer-facing use.
 - Synthetic replay can create simulated positions and P&L only. It does not submit broker/exchange orders, custody funds, connect credentials, or provide investment management.
 - `charts.js` adds a vanilla-canvas candlestick terminal with a watchlist, 5m/15m/1h/1d timeframe controls, EMA 20 and VWAP overlays, mobile Chart/Watchlist/Stats tabs and a three-column desktop layout.\n- Market-chart timestamps are Unix seconds and are converted to milliseconds for JavaScript Date labels. Every chart is labelled `DELAYED · ILLUSTRATIVE`; if the bars API fails or returns a non-OK response, the client retries the committed symbol fixture directly. This remains sample/reference data, not verified market history or execution data.
 - No trade execution, custody of funds, automated investment management, market feed, or automated payout exists in this release.
@@ -177,7 +184,8 @@ Checks include:
 - Client JavaScript syntax.\n- Market chart renderer JavaScript syntax and required UI/data-fallback markers.\n- Monochrome design-token and chart-badge markers.
 - Bars API JavaScript syntax.
 - Admin inline JavaScript syntax.
-- Vercel route configuration, including `/api/bars`.
+- Vercel route configuration, including `/api/bars`, `/investor-demo` and `/investor-preview`.
+- Investor preview, replay-engine and owner backup/reset syntax and static guardrails.
 - Committed fallback data schema for all 16 symbol/timeframe combinations.
 - Client request-history feature markers.
 - Scheduled/manual HTTP 200 checks for `/d`, `/a-x7k2`, `/terms`, `/app.js`, and `/style.css`, plus a bars JSON response-shape check.
