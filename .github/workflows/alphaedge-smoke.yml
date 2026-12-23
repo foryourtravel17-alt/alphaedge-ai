@@ -33,6 +33,11 @@ jobs:
       - name: Check investor paper terminal syntax
         run: node --check investor-demo.js
 
+      - name: Check investor preview and paper engine syntax
+        run: |
+          node --check investor-preview.js
+          node --check paper-engine.js
+
       - name: Check canvas chart renderer syntax
         run: node --check charts.js
 
@@ -96,7 +101,7 @@ jobs:
           node - <<'NODE'
           const v = require('./vercel.json');
           const r = v.rewrites || [];
-          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/investor-demo']) {
+          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/investor-demo', '/investor-preview']) {
             if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
           }
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
@@ -143,7 +148,7 @@ jobs:
       - name: Check production routes are reachable
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          for path in /d /a-x7k2 /terms /app.js /style.css /investor-demo /investor-demo.js /investor-demo.css; do
+          for path in /d /a-x7k2 /terms /app.js /style.css /investor-demo /investor-demo.js /investor-demo.css /investor-preview /investor-preview.js /investor-preview.css; do
             code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app$path")
             echo "$path -> $code"
             test "$code" = "200"
@@ -163,6 +168,16 @@ jobs:
           ! grep -q "fetch('/api/bars" investor-demo.js
           grep -q 'Local synthetic replay' investor-demo.js
           grep -q 'owner-only access requires the exact designated admin identity' tests/paper-engine.test.js
+          grep -q 'synthetic fixture replay is deterministic' tests/paper-engine.test.js
+          grep -q 'function simulateReplay' paper-engine.js
+          grep -q 'function resetAndReplay' investor-demo.js
+          grep -q 'function runReplayLab' investor-demo.js
+          grep -q 'Deterministic replay lab' investor-demo.html
+          grep -q 'backupAccountBtn' investor-demo.html
+          grep -q 'simulateReplay(bars)' investor-preview.js
+          grep -q 'This page is a product-development overview' investor-preview.html
+          grep -q 'No approval, empanelment or partnership is claimed here' investor-preview.html
+          grep -q 'investor-preview' vercel.json
           test -f supabase/migrations/20261224150000_owner_only_paper_accounts.sql
           grep -q 'ae_paper_accounts_owner_read' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
           grep -q 'ae_paper_accounts_owner_insert' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
