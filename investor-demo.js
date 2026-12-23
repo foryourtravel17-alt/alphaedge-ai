@@ -70,7 +70,7 @@ function openPaper(symbol,analysis){
  const existing=state.data.positions.some(p=>p.symbol===symbol);if(existing)return;
  const entry=analysis.price,stopDistance=Math.max(analysis.atr*1.5,entry*.002);
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
- const riskCash=(state.data.startingCapital+state.data.realized)*RISK,qty=Math.max(0,riskCash/stopDistance);
+ const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK,qty=Math.max(0,riskCash/stopDistance);
  if(!Number.isFinite(qty)||qty<=0)return;
  const position={id:crypto.randomUUID(),symbol,side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:Number(analysis.bar.time),entryFee:entry*qty*FEE,riskCash};
  state.data.positions.push(position);state.data.lastBar[symbol]=Number(analysis.bar.time);saveData();
