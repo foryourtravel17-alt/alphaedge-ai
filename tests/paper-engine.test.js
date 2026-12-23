@@ -81,3 +81,12 @@ test('aggregate exposure cap uses only remaining virtual equity',()=>{
  assert.ok((first+second)*price<=equity+1e-7);
  assert.equal(engine.sizeQuantity(equity,.005,price,stop,.0005,.0005,equity),0);
 });
+
+test('owner-only access requires the exact designated admin identity',()=>{
+ const owner={email:'foryourtravel17@gmail.com'},admin={role:'admin'},client={role:'client'},investor={role:'investor'};
+ assert.equal(engine.isOwnerAccount(owner,admin,'foryourtravel17@gmail.com'),true);
+ assert.equal(engine.isOwnerAccount({email:'other@example.com'},admin,'foryourtravel17@gmail.com'),false);
+ assert.equal(engine.isOwnerAccount(owner,client,'foryourtravel17@gmail.com'),false);
+ assert.equal(engine.isOwnerAccount(owner,investor,'foryourtravel17@gmail.com'),false);
+ assert.equal(engine.isOwnerAccount({email:' ForyourTravel17@GMAIL.com '},admin,'foryourtravel17@gmail.com'),true);
+});
