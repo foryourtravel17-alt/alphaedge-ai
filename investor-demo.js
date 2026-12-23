@@ -12,7 +12,7 @@ const markets=[
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
 const OWNER_EMAIL='foryourtravel17@gmail.com',START=1000000,RISK=.005,FEE=.0005,SLIPPAGE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
-const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0};
+const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0,replayBusy:false};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -156,7 +156,8 @@ async function refreshAll(){
    if(result.error){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:result.error};continue;}
    if(result.source==='illustrative')illustrative++;
    const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
-   const completed=[...new Map(valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000)).sort((a,b)=>a.time-b.time).map(b=>[b.time,b])).values()];
+   // Synthetic fixture time is a deterministic replay sequence, not wall-clock market time.
+   const completed=[...new Map((result.source==='illustrative'?valid:valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000))).sort((a,b)=>a.time-b.time).map(b=>[b.time,b])).values()];
    if(completed.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient completed candles'};continue;}
    state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=result.source!=='illustrative'&&ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:result.source==='illustrative'?'Local synthetic replay · external data disabled':(stale?'Last completed candle is too old':'Data not approved for simulation'),source:result.source==='illustrative'?'ILLUSTRATIVE':'UNAPPROVED'};if(result.source==='illustrative'&&result.simulationEligible===true)processMarket(result.market.symbol,completed);
   }
@@ -193,6 +194,47 @@ function exportHistoryCsv(){
  const csv=rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='alphaedge-paper-trade-history.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function downloadAccountBackup(){
+ if(!state.data||!state.user)return;
+ const payload={schema:'alphaedge-owner-paper-backup-v1',exportedAt:new Date().toISOString(),mode:'owner_synthetic_replay',account:state.data};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='alphaedge-owner-paper-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+async function resetAndReplay(){
+ if(!state.user||!window.AlphaEdgePaperEngine.isOwnerAccount(state.user,state.profile,OWNER_EMAIL))throw new Error('Owner authentication is required for reset.');
+ const ok=window.confirm('This will download a backup, clear the saved synthetic paper positions/history, and replay every market on the currently selected timeframe. It does not affect real funds or broker accounts. Continue?');
+ if(!ok)return;
+ downloadAccountBackup();
+ state.data=freshData();state.auto=true;
+ saveData();renderAll();
+ setStatus('SYNTHETIC ACCOUNT RESET · REPLAYING FIXTURE HISTORY');
+ await refreshAll();
+}
+function renderReplayResult(result){
+ $('replayTrades').textContent=String(result.closedTrades);
+ $('replayWinLoss').textContent=result.wins+' wins · '+result.losses+' losses · '+result.winRatePct.toFixed(1)+'% synthetic win ratio';
+ $('replayEquity').textContent=money(result.endingEquity);
+ $('replayPnl').textContent=(result.realizedPnl>=0?'+':'')+money(result.realizedPnl);
+ $('replayPnl').className=result.realizedPnl>=0?'ae-positive':'ae-negative';
+ $('replayDrawdown').textContent=result.maxDrawdownPct.toFixed(2)+'%';
+ const rows=result.trades.slice(-30).reverse().map(t=>'<tr><td>'+stamp(t.openedBar)+'</td><td class="'+(t.side==='BUY'?'ae-positive':'ae-negative')+'">'+t.side+'</td><td>'+fmt(t.entry,2)+'</td><td>'+fmt(t.exit,2)+'</td><td>'+safe(t.reason)+'</td><td class="'+(t.net>=0?'ae-positive':'ae-negative')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
+ $('replayAuditBody').innerHTML=rows||'<tr><td colspan="6" class="ae-empty">No closed trade in this synthetic fixture sequence. An open simulated position, if any, is not counted as closed.</td></tr>';
+ $('replayStatus').textContent='COMPLETE · ACCOUNT NOT MODIFIED';
+}
+async function runReplayLab(){
+ if(state.replayBusy)return;
+ state.replayBusy=true;$('runReplayBtn').disabled=true;$('replayStatus').textContent='RUNNING SYNTHETIC REPLAY…';
+ try{
+  const symbol=$('replayMarket').value,tf=$('replayTimeframe').value;
+  const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});
+  if(!r.ok)throw new Error('Synthetic fixture unavailable');
+  const payload=await r.json(),bars=payload?.timeframes?.[tf];
+  if(!Array.isArray(bars)||!String(payload.notice||'').includes('ILLUSTRATIVE'))throw new Error('Fixture metadata or timeframe is invalid');
+  const result=window.AlphaEdgePaperEngine.simulateReplay(bars);
+  renderReplayResult(result);
+ }catch(e){$('replayStatus').textContent='REPLAY FAILED · '+e.message;}
+ finally{state.replayBusy=false;$('runReplayBtn').disabled=false;}
 }
 function renderMetrics(){
  const u=unrealized(),net=state.data.realized+u,equity=state.data.startingCapital+net,closed=state.data.history;
@@ -237,6 +279,9 @@ function bind(){
  $('resetPasswordBtn').addEventListener('click',requestPasswordReset);
  $('saveNewPasswordBtn').addEventListener('click',saveRecoveredPassword);
  $('exportCsvBtn').addEventListener('click',exportHistoryCsv);
+ $('backupAccountBtn').addEventListener('click',downloadAccountBackup);
+ $('resetReplayBtn').addEventListener('click',()=>resetAndReplay().catch(e=>setStatus('RESET FAILED · '+e.message)));
+ $('runReplayBtn').addEventListener('click',runReplayLab);
  $('historyMarket').addEventListener('change',renderHistory);
  $('historyResult').addEventListener('change',renderHistory);
  $('refreshBtn').addEventListener('click',refreshAll);
