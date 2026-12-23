@@ -27,10 +27,10 @@ create policy ae_paper_trade_events_owner_read on public.ae_paper_trade_events
 create or replace function public.ae_paper_worker_claim(p_lease_seconds integer default 90)
 returns uuid language plpgsql security definer set search_path=''
 as $$
-declare v_token uuid := gen_random_uuid();
+declare v_token uuid := null;
 begin
  if p_lease_seconds<15 or p_lease_seconds>300 then raise exception 'invalid_lease'; end if;
- update public.ae_paper_worker_lock set lock_token=v_token,locked_until=now()+make_interval(secs=>p_lease_seconds),updated_at=now()
+ update public.ae_paper_worker_lock set lock_token=gen_random_uuid(),locked_until=now()+make_interval(secs=>p_lease_seconds),updated_at=now()
  where id=true and (locked_until is null or locked_until<now()) returning lock_token into v_token;
  return v_token;
 end; $$;
