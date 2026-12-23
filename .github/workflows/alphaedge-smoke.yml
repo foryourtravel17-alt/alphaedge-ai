@@ -205,8 +205,11 @@ jobs:
         run: |
           grep -q 'DELAYED · ILLUSTRATIVE' investor-demo.html
           grep -q 'signInWithPassword' investor-demo.js
-          grep -q "profile.role==='admin'" investor-demo.js
-          grep -q "client.status!=='ACTIVE'||client.access!==true" investor-demo.js
+          grep -q 'isOwnerAccount(user,profile,OWNER_EMAIL)' investor-demo.js
+          grep -q 'Private owner-only access. Client and investor accounts are not permitted.' investor-demo.html
+          grep -q 'source: .illustrative.' investor-demo.js
+          ! grep -q "fetch('/api/bars" investor-demo.js
+          grep -q 'ae_paper_accounts_owner_read' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
           grep -q 'MAX_OPEN=3' investor-demo.js
           grep -q 'localStorage' investor-demo.js
           grep -q "state.auto=state.data.auto!==false" investor-demo.js
