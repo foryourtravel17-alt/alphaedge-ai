@@ -13,6 +13,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/demo",
+      "destination": "/demo-account.html"
+    },
+    {
       "source": "/api/bars",
       "destination": "/api/bars.js"
     },
@@ -23,7 +27,7 @@
   ],
   "headers": [
     {
-      "source": "/(app.js|style.css|index.html|admin.html|investor-demo.html|investor-demo.js|investor-demo.css)",
+      "source": "/(app.js|style.css|index.html|admin.html|investor-demo.html|investor-demo.js|investor-demo.css|demo-account.html|demo-account.js|demo-account.css)",
       "headers": [
         {
           "key": "Cache-Control",
