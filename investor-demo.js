@@ -59,7 +59,7 @@ function showTerminal(){ $('loginView').classList.add('hidden');$('terminalView'
 async function validateAccess(user){
  const {data:profile,error:pErr}=await supabase.from('ae_profiles').select('role,client_id').eq('user_id',user.id).maybeSingle();
  if(pErr)throw new Error('Could not verify AlphaEdge account access. Please retry.');
- if(!profile||!['admin','client','investor'].includes(profile.role))throw new Error('This account is not approved for the AlphaEdge investor demo.');
+ if(!profile||!['admin','client','investor','demo'].includes(profile.role))throw new Error('This account is not approved for the AlphaEdge investor demo.');
  if(profile.role==='admin'||profile.role==='investor')return {profile,client:null};
  if(!profile.client_id)throw new Error('Your investor profile is not linked to an AlphaEdge client account. Contact the administrator.');
  const {data:client,error:cErr}=await supabase.from('ae_clients').select('id,name,status,access,capital').eq('id',profile.client_id).maybeSingle();
