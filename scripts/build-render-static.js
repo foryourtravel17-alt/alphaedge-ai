@@ -110,7 +110,7 @@ function validateOutput() {
 
   for (const file of ['charts.js', 'investor-demo.js', 'investor-preview.js']) {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    if (/fetch\\s*\\(\\s*['"`]\\/api\\/bars/.test(source)) {
+    if (source.includes("fetch('/api/bars") || source.includes('fetch("/api/bars')) {
       fail(file + ' must read committed fixture JSON, not the Vercel-only API route');
     }
   }
