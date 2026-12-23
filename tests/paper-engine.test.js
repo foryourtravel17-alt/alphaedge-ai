@@ -65,6 +65,7 @@ test('fallback, stale, unfinished and insufficient data are never tradeable',()=
 });
 test('event keys are deterministic and isolate user, symbol and timeframe',()=>{
  const a=engine.eventKey('u1','NIFTY','1h',123,'OPEN');
+ assert.equal(a,engine.eventKey('u1','NIFTY','1h',123,'OPEN'));
  assert.notEqual(a,engine.eventKey('u1','NIFTY','15m',123,'OPEN'));
  assert.notEqual(a,engine.eventKey('u2','NIFTY','1h',123,'OPEN'));
  assert.equal(engine.positionKey('NIFTY','1h'),'NIFTY:1h');
