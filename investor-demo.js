@@ -12,14 +12,47 @@ const markets=[
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
 const START=1000000,RISK=.005,FEE=.0005,MAX_OPEN=3;
-const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null};
+const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stamp=t=>new Date(Number(t)*1000).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 function freshData(){return {startingCapital:START,realized:0,positions:[],history:[],lastBar:{},auto:true,updatedAt:null};}
-function loadData(){try{const raw=localStorage.getItem(state.accountKey);const parsed=raw?JSON.parse(raw):null;if(!parsed||!Array.isArray(parsed.positions)||!Array.isArray(parsed.history))return freshData();const data={...freshData(),...parsed};if(!data.lastBar||typeof data.lastBar!=='object'||Array.isArray(data.lastBar))data.lastBar={};data.positions=data.positions.map(p=>p&&typeof p==='object'?{...p,tf:p.tf||'1h'}:p);return data;}catch(_){return freshData();}}
-function saveData(){try{state.data.auto=state.auto;localStorage.setItem(state.accountKey,JSON.stringify(state.data));}catch(_){setStatus('LOCAL STORAGE FULL · HISTORY NOT SAVED');}}
+function normalizeData(value){
+ if(!value||typeof value!=='object'||!Array.isArray(value.positions)||!Array.isArray(value.history))throw new Error('Saved paper account data is invalid. Contact the administrator.');
+ const data={...freshData(),...value};
+ if(!data.lastBar||typeof data.lastBar!=='object'||Array.isArray(data.lastBar))data.lastBar={};
+ data.positions=data.positions.map(p=>p&&typeof p==='object'?{...p,tf:p.tf||'1h'}:p);
+ if(data.positions.length>MAX_OPEN||data.history.length>100)throw new Error('Saved paper account exceeds supported limits.');
+ return data;
+}
+function loadLocalData(){try{const raw=localStorage.getItem(state.accountKey);return raw?normalizeData(JSON.parse(raw)):freshData();}catch(e){if(e instanceof SyntaxError)return freshData();throw e;}}
+async function loadData(){
+ const {data,error}=await supabase.from('ae_paper_accounts').select('client_id,state').eq('user_id',state.user.id).maybeSingle();
+ if(error)throw new Error('Could not load your cloud paper account: '+error.message);
+ if(data){
+  if((state.client?.id||null)!==(data.client_id||null))throw new Error('Your cloud paper account is linked to a different investor profile. Contact the administrator.');
+  return normalizeData(data.state);
+ }
+ const initial=loadLocalData();
+ const {error:saveError}=await supabase.from('ae_paper_accounts').upsert({user_id:state.user.id,client_id:state.client?.id||null,state:initial,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ if(saveError)throw new Error('Could not initialize your cloud paper account: '+saveError.message);
+ return initial;
+}
+function setSyncStatus(value){const el=$('syncStatus');if(el)el.textContent=value;}
+function saveData(){
+ if(!state.data||!state.user)return;
+ state.data.auto=state.auto;
+ const userId=state.user.id,clientId=state.client?.id||null,snapshot=JSON.parse(JSON.stringify(state.data)),seq=++state.saveSeq;
+ try{localStorage.setItem(state.accountKey,JSON.stringify(snapshot));}catch(_){setStatus('LOCAL CACHE FULL · CLOUD SYNC CONTINUES');}
+ setSyncStatus('CLOUD SYNCING');
+ state.persistQueue=state.persistQueue.then(async()=>{
+  if(!state.user||state.user.id!==userId)return;
+  const {error}=await supabase.from('ae_paper_accounts').upsert({user_id:userId,client_id:clientId,state:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw error;
+  if(seq===state.saveSeq)setSyncStatus('CLOUD SYNCED');
+ }).catch(error=>{if(seq===state.saveSeq){setSyncStatus('CLOUD SYNC FAILED');setStatus('PAPER SAVE FAILED · '+(error.message||'Retry required'));}});
+}
 function setStatus(text){$('dataStatus').textContent=text;}
 function showLogin(error=''){ $('loginView').classList.remove('hidden');$('terminalView').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginError').textContent=error; }
 function showTerminal(){ $('loginView').classList.add('hidden');$('terminalView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden'); }
@@ -50,7 +83,7 @@ async function login(event){
  catch(e){await supabase.auth.signOut();showLogin(e.message||'Sign in failed. Check your credentials and try again.');}
  finally{$('loginBtn').disabled=false;}
 }
-async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;await supabase.auth.signOut();state.user=null;state.data=null;showLogin();}
+async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.persistQueue=Promise.resolve();showLogin();}
 function ema(values,period){const k=2/(period+1),out=[];let prev=null;for(let i=0;i<values.length;i++){prev=prev===null?values[i]:values[i]*k+prev*(1-k);out.push(prev);}return out;}
 function rsi(values,period=14){if(values.length<=period)return 50;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(!loss)return 100;const rs=(gain/period)/(loss/period);return 100-100/(1+rs);}
 function atr(bars,period=14){const tr=[];for(let i=1;i<bars.length;i++){const b=bars[i],p=bars[i-1];tr.push(Math.max(b.high-b.low,Math.abs(b.high-p.close),Math.abs(b.low-p.close)));}const tail=tr.slice(-period);return tail.reduce((a,b)=>a+b,0)/(tail.length||1);}
@@ -129,7 +162,7 @@ function renderSignals(){
 }
 function renderPositions(){
  const rows=state.data.positions.map(p=>{const mark=Number(p.mark||p.entry),pnl=(p.side==='BUY'?mark-p.entry:p.entry-mark)*p.qty-p.entryFee-mark*p.qty*FEE;return '<tr><td>'+safe(p.symbol)+'</td><td>'+safe(p.tf||'1h')+'</td><td class="'+(p.side==='BUY'?'ae-positive':'ae-negative')+'">'+p.side+'</td><td>'+fmt(p.entry,2)+'</td><td>'+fmt(mark,2)+'</td><td>'+fmt(p.stop,2)+' / '+fmt(p.target,2)+'</td><td class="'+(pnl>=0?'ae-positive':'ae-negative')+'">'+(pnl>=0?'+':'')+money(pnl)+'</td></tr>';}).join('');
- $('positionsBody').innerHTML=rows||'<tr><td colspan="6" class="ae-empty">No open paper positions.</td></tr>';
+ $('positionsBody').innerHTML=rows||'<tr><td colspan="7" class="ae-empty">No open paper positions.</td></tr>';
 }
 function renderHistory(){
  const rows=state.data.history.slice(0,30).map(t=>'<tr><td>'+stamp(t.closedAt/1000)+'</td><td>'+safe(t.symbol)+'</td><td class="'+(t.side==='BUY'?'ae-positive':'ae-negative')+'">'+t.side+'</td><td>'+fmt(t.entry,2)+' → '+fmt(t.exit,2)+'</td><td>'+safe(t.reason)+'</td><td class="'+(t.net>=0?'ae-positive':'ae-negative')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
