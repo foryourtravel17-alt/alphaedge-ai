@@ -109,21 +109,24 @@ function closePaper(position,exit,reason,barTime){
  state.data.history=state.data.history.slice(0,100);
  state.data.positions=state.data.positions.filter(p=>p.id!==position.id);
 }
-function processMarket(symbol,bars,analysis){
- const bar=analysis.bar,barTime=Number(bar.time);
- for(const p of [...state.data.positions].filter(x=>x.symbol===symbol&&x.tf===state.tf)){
-  p.mark=analysis.price;
-  if(barTime<=p.openedBar)continue;
-  let exit=null,reason='';
-  if(p.side==='BUY'){if(Number(bar.low)<=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.high)>=p.target){exit=p.target;reason='TARGET';}}
-  else{if(Number(bar.high)>=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.low)<=p.target){exit=p.target;reason='TARGET';}}
-  if(exit!==null)closePaper(p,exit,reason,barTime);
- }
+function processMarket(symbol,bars){
  const barKey=symbol+':'+state.tf,lastProcessed=Number(state.data.lastBar[barKey]||0);
- if(barTime>lastProcessed){
+ const sequence=window.AlphaEdgePaperEngine.analyseSequence(bars,lastProcessed);
+ for(const analysis of sequence){
+  const bar=analysis.bar,barTime=Number(bar.time);
+  for(const p of [...state.data.positions].filter(x=>x.symbol===symbol&&x.tf===state.tf)){
+   p.mark=analysis.price;
+   if(barTime<=p.openedBar)continue;
+   let exit=null,reason='';
+   if(p.side==='BUY'){if(Number(bar.low)<=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.high)>=p.target){exit=p.target;reason='TARGET';}}
+   else{if(Number(bar.high)>=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.low)<=p.target){exit=p.target;reason='TARGET';}}
+   if(exit!==null)closePaper(p,exit,reason,barTime);
+  }
   if(state.auto&&analysis.side!=='HOLD')openPaper(symbol,analysis);
   state.data.lastBar[barKey]=barTime;
  }
+ const latest=bars[bars.length-1];
+ for(const p of state.data.positions.filter(x=>x.symbol===symbol&&x.tf===state.tf))p.mark=Number(latest.close);
 }
 async function refreshAll(){
  if(state.busy||!state.user)return;state.busy=true;$('refreshBtn').disabled=true;
@@ -136,7 +139,7 @@ async function refreshAll(){
    const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
    const completed=[...new Map(valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000)).sort((a,b)=>a.time-b.time).map(b=>[b.time,b])).values()];
    if(completed.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient completed candles'};continue;}
-   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:stale?'Last completed candle is too old':(result.source==='fallback'?'Illustrative fallback · execution disabled':''),source:result.source==='fallback'?'FALLBACK':'PROVIDER'};if(result.source!=='fallback'&&!stale)processMarket(result.market.symbol,completed,analysis);
+   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:stale?'Last completed candle is too old':(result.source==='fallback'?'Illustrative fallback · execution disabled':''),source:result.source==='fallback'?'FALLBACK':'PROVIDER'};if(result.source!=='fallback'&&!stale)processMarket(result.market.symbol,completed);
   }
   state.data.updatedAt=Date.now();saveData();
   setStatus(fallback?'DELAYED · '+fallback+' FALLBACK FEED'+(provider?' · '+provider+' PROVIDER FEED':'') : (failed?'PARTIAL DATA':'DELAYED PROVIDER FEED'));
