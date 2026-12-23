@@ -102,8 +102,8 @@ function ema(values,period){return window.AlphaEdgePaperEngine.ema(values,period
 function analyse(bars){return window.AlphaEdgePaperEngine.analyse(bars);}
 async function fetchBars(symbol,tf){
  let apiErr;
- try{const r=await fetch('/api/bars?symbol='+encodeURIComponent(symbol)+'&tf='+encodeURIComponent(tf),{cache:'no-store'});if(!r.ok)throw Error('Bars API '+r.status);const j=await r.json();if(!Array.isArray(j.bars)||j.bars.length<25)throw Error('Insufficient bars');if(j.delayed!==true||!['live','fallback'].includes(j.source))throw Error('Bars API did not identify delayed source metadata');return {bars:j.bars,source:j.source==='fallback'?'fallback':'provider'};}catch(e){apiErr=e;}
- const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});if(!r.ok)throw Error((apiErr?.message||'Bars API unavailable')+'; fallback unavailable');const j=await r.json(),bars=j?.timeframes?.[tf];if(!Array.isArray(bars)||bars.length<25)throw Error('No valid fallback bars');return {bars,source:'fallback'};
+ try{const r=await fetch('/api/bars?symbol='+encodeURIComponent(symbol)+'&tf='+encodeURIComponent(tf),{cache:'no-store'});if(!r.ok)throw Error('Bars API '+r.status);const j=await r.json();if(!Array.isArray(j.bars)||j.bars.length<25)throw Error('Insufficient bars');if(j.delayed!==true||!['live','provider','unverified','fallback'].includes(j.source))throw Error('Bars API did not identify delayed source metadata');return {bars:j.bars,source:j.source==='fallback'?'fallback':j.source,executionEligible:j.executionEligible===true};}catch(e){apiErr=e;}
+ const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});if(!r.ok)throw Error((apiErr?.message||'Bars API unavailable')+'; fallback unavailable');const j=await r.json(),bars=j?.timeframes?.[tf];if(!Array.isArray(bars)||bars.length<25)throw Error('No valid fallback bars');return {bars,source:'fallback',executionEligible:false};
 }
 function openPaper(symbol,analysis){
  if(state.data.positions.length>=MAX_OPEN)return;
@@ -151,17 +151,17 @@ async function refreshAll(){
  if(state.busy||!state.user)return;state.busy=true;$('refreshBtn').disabled=true;
  try{
   const results=await Promise.all(markets.map(async m=>{try{const result=await fetchBars(m.symbol,state.tf);return {market:m,...result};}catch(e){return {market:m,error:e.message};}}));
-  let provider=0,fallback=0,failed=0;
+  let provider=0,unverified=0,fallback=0,failed=0;
   for(const result of results){
    if(result.error){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:result.error};continue;}
-   if(result.source==='fallback')fallback++;else provider++;
+   if(result.source==='fallback')fallback++;else if(result.source==='unverified')unverified++;else provider++;
    const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
    const completed=[...new Map(valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000)).sort((a,b)=>a.time-b.time).map(b=>[b.time,b])).values()];
    if(completed.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient completed candles'};continue;}
-   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:stale?'Last completed candle is too old':(result.source==='fallback'?'Illustrative fallback · execution disabled':''),source:result.source==='fallback'?'FALLBACK':'PROVIDER'};if(result.source!=='fallback'&&!stale)processMarket(result.market.symbol,completed);
+   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:stale?'Last completed candle is too old':(result.source==='fallback'?'Illustrative fallback · execution disabled':(!result.executionEligible?'Provider not approved for multi-user paper execution':'')),source:result.source==='fallback'?'FALLBACK':(result.source==='unverified'?'UNVERIFIED':'PROVIDER')};if(result.executionEligible===true&&result.source==='provider'&&!stale)processMarket(result.market.symbol,completed);
   }
   state.data.updatedAt=Date.now();saveData();
-  setStatus(fallback?'DELAYED · '+fallback+' FALLBACK FEED'+(provider?' · '+provider+' PROVIDER FEED':'') : (failed?'PARTIAL DATA':'DELAYED PROVIDER FEED'));
+  setStatus('DELAYED · DISPLAY ONLY'+(unverified?' · '+unverified+' UNVERIFIED':'')+(provider?' · '+provider+' UNAPPROVED PROVIDER':'')+(fallback?' · '+fallback+' ILLUSTRATIVE':'')+(failed?' · PARTIAL DATA':''));
   renderAll();
  }catch(e){setStatus('DATA UPDATE FAILED · '+e.message);}
  finally{state.busy=false;$('refreshBtn').disabled=false;}
