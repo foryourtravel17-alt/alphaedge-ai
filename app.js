@@ -7,10 +7,16 @@ const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
 const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard';
 const SUPPORT_WHATSAPP = ''; // CHANGE: Set the AlphaEdge support number with country code, digits only.
 const USDT_INR_RATE = 83;
+const TURNSTILE_SITE_KEY = '0x4AAAAAAG-jk-XtTMqhyCCS';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
 const app = document.getElementById('app');
-const params = new URLSearchParams(location.search);
-const clientId = params.get('id') || '';
-const token = params.get('t') || '';
+let clientId = '';
+let accessToken = '';
+let clientCaptchaToken = '';
+let clientCaptchaWidget = null;
+let client = null;
 let chart = null;
 let paymentSettings = null;
 let selectedPaymentTab = 'UPI';
@@ -46,6 +52,79 @@ function showMessage(title, body, icon = '!') {
     '<div class="lock-icon">' + esc(icon) + '</div>' +
     '<h2>' + esc(title) + '</h2>' +
     '<p class="muted">' + esc(body) + '</p></section>';
+}
+function renderLogin(error = '') {
+  stopChart();
+  const logout = document.getElementById('clientLogoutBtn');
+  if (logout) logout.classList.add('hidden');
+  app.innerHTML =
+    '<section class="panel login-card"><div class="eyebrow">RESTRICTED CLIENT AREA</div>' +
+    '<h1 class="client-name">Client / Investor sign in</h1>' +
+    '<p class="muted small">Use the separate email and password issued by AlphaEdge. Private URL tokens are no longer used.</p>' +
+    '<form id="clientLoginForm">' +
+    '<div class="field"><label for="clientLoginEmail">Email address</label><input id="clientLoginEmail" type="email" autocomplete="username" maxlength="254" required placeholder="name@example.com"></div>' +
+    '<div class="field"><label for="clientLoginPassword">Password</label><input id="clientLoginPassword" type="password" autocomplete="current-password" maxlength="128" required placeholder="Your password"></div>' +
+    '<div id="clientCaptcha" style="margin:14px 0"></div>' +
+    '<button class="primary-btn" id="clientLoginBtn" type="submit">SIGN IN</button>' +
+    '<p id="clientLoginError" class="negative small" role="alert">' + esc(error) + '</p>' +
+    '</form><p class="helper muted">Need access or a password reset? Contact AlphaEdge support.</p></section>';
+  mountClientCaptcha();
+}
+function mountClientCaptcha() {
+  const target = document.getElementById('clientCaptcha');
+  if (!target) return;
+  if (!window.turnstile) {
+    window.addEventListener('load', mountClientCaptcha, { once: true });
+    return;
+  }
+  try {
+    if (clientCaptchaWidget !== null) window.turnstile.remove(clientCaptchaWidget);
+    clientCaptchaToken = '';
+    clientCaptchaWidget = window.turnstile.render(target, {
+      sitekey: TURNSTILE_SITE_KEY,
+      callback: token => { clientCaptchaToken = token; },
+      'expired-callback': () => { clientCaptchaToken = ''; },
+      'error-callback': () => { clientCaptchaToken = ''; }
+    });
+  } catch (error) {
+    const node = document.getElementById('clientLoginError');
+    if (node) node.textContent = 'Cloudflare verification could not load. Reload the page and try again.';
+  }
+}
+function authHeaders() {
+  const headers = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY };
+  if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
+  return headers;
+}
+async function loginClient(event) {
+  event.preventDefault();
+  const email = document.getElementById('clientLoginEmail').value.trim().toLowerCase();
+  const password = document.getElementById('clientLoginPassword').value;
+  const errorNode = document.getElementById('clientLoginError');
+  const button = document.getElementById('clientLoginBtn');
+  if (!clientCaptchaToken) {
+    errorNode.textContent = 'Complete the Cloudflare verification before signing in.';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'VERIFYING…';
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email, password, options: { captchaToken: clientCaptchaToken }
+    });
+    if (error) throw error;
+    accessToken = data.session.access_token;
+    await loadClient();
+  } catch (error) {
+    await supabase.auth.signOut();
+    accessToken = '';
+    errorNode.textContent = error.message || 'Sign in failed. Check your login details.';
+  } finally {
+    clientCaptchaToken = '';
+    if (window.turnstile && clientCaptchaWidget !== null) window.turnstile.reset(clientCaptchaWidget);
+    const activeButton = document.getElementById('clientLoginBtn');
+    if (activeButton) { activeButton.disabled = false; activeButton.textContent = 'SIGN IN'; }
+  }
 }
 
 function localPayment(client) {
@@ -212,13 +291,10 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
       const submitResponse = await fetch(FUNCTION_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_KEY,
+          ...authHeaders(),
         },
         cache: 'no-store',
         body: JSON.stringify({
-          id: client.id,
-          token,
           action: 'submit_payment',
           method: payment.method,
           ref: payment.ref
@@ -360,10 +436,10 @@ async function submitClientRequest(requestType, rawAmount, button, messageNode) 
   try {
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      headers: authHeaders(),
       cache: 'no-store',
       body: JSON.stringify({
-        id: clientId, token, action: 'submit_request',
+        action: 'submit_request',
         request_type: requestType, amount
       })
     });
@@ -393,9 +469,9 @@ async function loadClientRequestHistory() {
   try {
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      headers: authHeaders(),
       cache: 'no-store',
-      body: JSON.stringify({ id: clientId, token, action: 'list_requests' })
+      body: JSON.stringify({ action: 'list_requests' })
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(payload.requests)) {
@@ -493,35 +569,36 @@ function renderDashboard(client) {
 }
 
 async function loadClient() {
-  if (!clientId || !token) {
-    showMessage('Client link required', 'Open the personal access link shared by AlphaEdge AI support.', '↗');
-    return;
-  }
-
+  const logout = document.getElementById('clientLogoutBtn');
   try {
+    if (!accessToken) {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) { renderLogin(); return; }
+      accessToken = data.session.access_token;
+    }
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_KEY,
-      },
+      headers: authHeaders(),
       cache: 'no-store',
-      body: JSON.stringify({ id: clientId, token })
+      body: JSON.stringify({})
     });
-
     let payload = {};
     try { payload = await response.json(); } catch (_) {}
     if (!response.ok || !payload.client || !payload.settings) {
-      if (response.status === 401) {
-        showMessage('Invalid or expired client link', 'Ask AlphaEdge support to issue a fresh secure access link.', '×');
+      if (response.status === 401 || response.status === 403) {
+        await supabase.auth.signOut();
+        accessToken = '';
+        renderLogin('This login is not linked to an active AlphaEdge client account. Contact the administrator.');
       } else {
         showMessage('Dashboard temporarily unavailable', 'The secure dashboard service could not complete the request. Please try again later.', '!');
       }
       return;
     }
-
-    const client = payload.client;
+    client = payload.client;
+    clientId = client.id;
     paymentSettings = payload.settings;
+    if (logout) logout.classList.remove('hidden');
     const localClaim = localPayment(client);
     if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref && client.payment_claimed_at) {
       renderVerification(client, localClaim, Number(localClaim.amount) || 0);
@@ -534,9 +611,24 @@ async function loadClient() {
     renderDashboard(client);
   } catch (error) {
     console.error('Dashboard load failed:', error);
-    showMessage('Connection error', 'Check your internet connection and reload this page.', '!');
+    if (!accessToken) renderLogin('Authentication service unavailable. Reload and try again.');
+    else showMessage('Connection error', 'Check your internet connection and reload this page.', '!');
   }
 }
+
+document.addEventListener('submit', event => {
+  if (event.target && event.target.id === 'clientLoginForm') loginClient(event);
+});
+const logoutButton = document.getElementById('clientLogoutBtn');
+if (logoutButton) logoutButton.addEventListener('click', async () => {
+  await supabase.auth.signOut();
+  accessToken = '';
+  clientId = '';
+  client = null;
+  paymentSettings = null;
+  if (logoutButton) logoutButton.classList.add('hidden');
+  renderLogin('You have signed out.');
+});
 
 loadClient();
 })();
