@@ -1,6 +1,8 @@
 const PROJECT_URL=Deno.env.get("SUPABASE_URL")||"";
 const SERVICE_KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const WORKER_SECRET=Deno.env.get("WORKER_SECRET")||"";
+// Fail closed: no current provider is approved for multi-user virtual-trading redistribution.
+const MARKET_DATA_APPROVED=false;
 const SYMBOLS=["NIFTY","BANKNIFTY","BTCUSDT","ETHUSDT"];
 const TF="1h",TF_SECONDS=3600,MAX_BAR_AGE_SECONDS=TF_SECONDS*3,FEE=.0005,SLIPPAGE=.0005,RISK=.005,MAX_OPEN=3;
 type Bar={time:number;open:number;high:number;low:number;close:number;volume:number};
@@ -58,6 +60,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return reply(405,{error:"method_not_allowed"});
  if(!PROJECT_URL||!SERVICE_KEY||!WORKER_SECRET)return reply(503,{error:"worker_not_configured"});
  if(req.headers.get("authorization")!=="Bearer "+WORKER_SECRET)return reply(401,{error:"unauthorized"});
+ if(!MARKET_DATA_APPROVED)return reply(503,{error:"market_data_not_approved",mode:"paper_only",message:"Scheduled paper execution is disabled until a market-data provider approves this multi-user use case."});
  let token:string|null=null;
  try{
   token=await db("rpc/ae_paper_worker_claim",{method:"POST",body:JSON.stringify({p_lease_seconds:300})});
