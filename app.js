@@ -4,7 +4,7 @@
 
 const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
-const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard';
+const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard-auth';
 const SUPPORT_WHATSAPP = ''; // CHANGE: Set the AlphaEdge support number with country code, digits only.
 const USDT_INR_RATE = 83;
 const TURNSTILE_SITE_KEY = '0x4AAAAAAG-jk-XtTMqhyCCS';
