@@ -1,0 +1,71 @@
+<!-- // FILE: investor-demo.html -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="description" content="AlphaEdge AI investor paper-trading demonstration">
+<title>AlphaEdge AI — Investor Demo</title>
+<link rel="stylesheet" href="/investor-demo.css?v=paper-v1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="/investor-demo.js?v=paper-v1" defer></script>
+</head>
+<body>
+<main class="ae-shell">
+  <header class="ae-topbar">
+    <a class="ae-brand" href="/"><span class="ae-mark">A</span><span><b>ALPHAEDGE AI</b><small>INVESTOR DEMO TERMINAL</small></span></a>
+    <div class="ae-top-actions"><span class="ae-mode"><i></i> PAPER MODE ONLY</span><button id="logoutBtn" class="ae-btn ae-btn-quiet hidden" type="button">LOG OUT</button></div>
+  </header>
+  <section id="loginView" class="ae-login">
+    <div class="ae-login-copy"><span class="ae-kicker">ALGORITHMIC TRADING · SIMULATION</span><h1>See the strategy.<br><em>Understand the risk.</em></h1><p>Explore AI-style market signals and automatic paper execution across supported index and crypto markets. No real orders or funds are involved.</p><div class="ae-login-points"><span>01 / Signal engine</span><span>02 / Risk controls</span><span>03 / Trade replay</span></div></div>
+    <form id="loginForm" class="ae-login-card">
+      <span class="ae-kicker">INVESTOR ACCESS</span><h2>Sign in to demo</h2><p>Use the AlphaEdge demo credentials shared by the administrator.</p>
+      <label>Email address<input id="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@example.com"></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"></label>
+      <button id="loginBtn" class="ae-btn ae-btn-primary" type="submit">OPEN DEMO TERMINAL</button>
+      <p id="loginError" class="ae-error" role="alert"></p>
+      <small>Access is restricted to approved AlphaEdge accounts.</small>
+    </form>
+  </section>
+  <section id="terminalView" class="hidden">
+    <div class="ae-page-head"><div><span class="ae-kicker">INVESTOR EXPERIENCE / PAPER TRADING</span><h1>Strategy terminal</h1><p id="welcomeText">Authenticated demo workspace</p></div><div class="ae-page-flags"><span class="ae-flag">SIMULATED CAPITAL</span><span class="ae-flag ae-flag-muted" id="dataStatus">WAITING FOR MARKET DATA</span></div></div>
+    <div class="ae-warning"><b>SIMULATION NOTICE</b><span>All orders, balances and performance are simulated in this browser. Market bars may be delayed or illustrative fallback data. This is not a live trading service, investment offer or promise of returns.</span></div>
+    <section class="ae-metrics">
+      <article><small>VIRTUAL STARTING CAPITAL</small><strong id="startingCapital">₹10,00,000</strong><span>Demo account only</span></article>
+      <article><small>SIMULATED EQUITY</small><strong id="equity">₹10,00,000</strong><span id="equityChange">₹0.00 net P&amp;L</span></article>
+      <article><small>REALIZED P&amp;L</small><strong id="realizedPnl">₹0.00</strong><span>Closed paper trades</span></article>
+      <article><small>OPEN POSITIONS</small><strong id="openCount">0</strong><span id="winRate">0% win rate</span></article>
+    </section>
+    <section class="ae-layout">
+      <article class="ae-panel ae-chart-panel">
+        <div class="ae-panel-head"><div><span class="ae-kicker">MARKET STRUCTURE</span><h2 id="chartTitle">NIFTY 50</h2></div><span class="ae-chart-badge" id="chartBadge">DELAYED · ILLUSTRATIVE</span></div>
+        <div class="ae-controls"><label>MARKET<select id="marketSelect"><option value="NIFTY">NIFTY 50 · NSE</option><option value="BANKNIFTY">BANK NIFTY · NSE</option><option value="BTCUSDT">BTC / USDT · CRYPTO</option><option value="ETHUSDT">ETH / USDT · CRYPTO</option></select></label><div class="ae-timeframes" id="timeframes"><button data-tf="15m">15M</button><button data-tf="1h" class="active">1H</button><button data-tf="1d">1D</button></div><button id="refreshBtn" class="ae-btn ae-btn-small" type="button">REFRESH</button></div>
+        <div class="ae-chart-meta"><span id="lastPrice">—</span><span id="barTime">Awaiting bars</span></div>
+        <div class="ae-chart-wrap"><canvas id="priceChart" aria-label="Paper trading market candlestick chart"></canvas></div>
+        <div class="ae-chart-legend"><span><i class="bull"></i> Up candle</span><span><i class="bear"></i> Down candle</span><span>EMA 9 / EMA 21</span><span>ATR risk model</span></div>
+      </article>
+      <article class="ae-panel ae-signal-panel">
+        <div class="ae-panel-head"><div><span class="ae-kicker">ENGINE OUTPUT</span><h2>AI signal monitor</h2></div><span class="ae-live-label"><i></i> ENGINE READY</span></div>
+        <div id="signalList" class="ae-signal-list"><div class="ae-empty">Loading supported markets…</div></div>
+        <div class="ae-strategy"><b>STRATEGY RULESET</b><p>EMA 9 / EMA 21 trend alignment + RSI 14 confirmation. ATR-based stop and 2R target. A signal is a rules-based demonstration, not a predictive guarantee.</p></div>
+      </article>
+    </section>
+    <section class="ae-panel ae-execution">
+      <div class="ae-panel-head"><div><span class="ae-kicker">AUTOMATED SIMULATION</span><h2>Paper execution control</h2></div><div class="ae-exec-actions"><span id="engineState" class="ae-flag">AUTO PAPER: ON</span><button id="autoToggle" class="ae-btn ae-btn-small" type="button">PAUSE ENGINE</button></div></div>
+      <div class="ae-risk-grid"><div><small>RISK PER TRADE</small><b>0.50% of virtual equity</b></div><div><small>MAX OPEN POSITIONS</small><b>3 across all markets</b></div><div><small>RISK / REWARD</small><b>1 : 2 target model</b></div><div><small>SIMULATED COST</small><b>0.05% per side</b></div></div>
+      <p class="ae-footnote">The engine evaluates the latest completed/available candle on refresh. It will not send orders to an exchange or broker. Browser-local demo history is specific to this signed-in browser.</p>
+    </section>
+    <section class="ae-panel">
+      <div class="ae-panel-head"><div><span class="ae-kicker">PORTFOLIO</span><h2>Open positions</h2></div><span class="ae-count" id="positionCount">0 OPEN</span></div>
+      <div class="ae-table-wrap"><table><thead><tr><th>MARKET</th><th>SIDE</th><th>ENTRY</th><th>MARK</th><th>STOP / TARGET</th><th>UNREALIZED P&amp;L</th></tr></thead><tbody id="positionsBody"><tr><td colspan="6" class="ae-empty">No open paper positions.</td></tr></tbody></table></div>
+    </section>
+    <section class="ae-panel">
+      <div class="ae-panel-head"><div><span class="ae-kicker">AUDIT TRAIL</span><h2>Paper trade history</h2></div><span class="ae-count" id="tradeCount">0 CLOSED</span></div>
+      <div class="ae-table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>SIDE</th><th>ENTRY → EXIT</th><th>EXIT REASON</th><th>NET P&amp;L</th></tr></thead><tbody id="historyBody"><tr><td colspan="6" class="ae-empty">No closed paper trades yet.</td></tr></tbody></table></div>
+    </section>
+    <footer class="ae-footer">ALPHAEDGE AI · INVESTOR DEMO · PAPER TRADING ONLY · <a href="/terms">TERMS</a></footer>
+  </section>
+</main>
+</body>
+</html>
