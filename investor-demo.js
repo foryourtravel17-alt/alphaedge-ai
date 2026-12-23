@@ -128,7 +128,7 @@ function renderSignals(){
  $('signalList').innerHTML=markets.map(m=>{const s=state.signals[m.symbol];const side=s?.side||'WAIT';const cls=side==='BUY'?'buy':side==='SELL'?'sell':'hold';const sub=s?(s.detail||('RSI '+fmt(s.rsi,1)+' · '+(s.source||'—').toUpperCase())):'Waiting for market bars';return '<div class="ae-signal"><span><b>'+safe(m.name)+'</b><small>'+safe(m.venue)+' · '+safe(sub)+'</small></span><strong class="'+cls+'">'+safe(side)+'</strong></div>';}).join('');
 }
 function renderPositions(){
- const rows=state.data.positions.map(p=>{const mark=Number(p.mark||p.entry),pnl=(p.side==='BUY'?mark-p.entry:p.entry-mark)*p.qty-p.entryFee-mark*p.qty*FEE;return '<tr><td>'+safe(p.symbol)+'</td><td class="'+(p.side==='BUY'?'ae-positive':'ae-negative')+'">'+p.side+'</td><td>'+fmt(p.entry,2)+'</td><td>'+fmt(mark,2)+'</td><td>'+fmt(p.stop,2)+' / '+fmt(p.target,2)+'</td><td class="'+(pnl>=0?'ae-positive':'ae-negative')+'">'+(pnl>=0?'+':'')+money(pnl)+'</td></tr>';}).join('');
+ const rows=state.data.positions.map(p=>{const mark=Number(p.mark||p.entry),pnl=(p.side==='BUY'?mark-p.entry:p.entry-mark)*p.qty-p.entryFee-mark*p.qty*FEE;return '<tr><td>'+safe(p.symbol)+'</td><td>'+safe(p.tf||'1h')+'</td><td class="'+(p.side==='BUY'?'ae-positive':'ae-negative')+'">'+p.side+'</td><td>'+fmt(p.entry,2)+'</td><td>'+fmt(mark,2)+'</td><td>'+fmt(p.stop,2)+' / '+fmt(p.target,2)+'</td><td class="'+(pnl>=0?'ae-positive':'ae-negative')+'">'+(pnl>=0?'+':'')+money(pnl)+'</td></tr>';}).join('');
  $('positionsBody').innerHTML=rows||'<tr><td colspan="6" class="ae-empty">No open paper positions.</td></tr>';
 }
 function renderHistory(){
