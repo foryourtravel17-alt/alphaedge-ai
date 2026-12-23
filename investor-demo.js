@@ -11,16 +11,16 @@ const markets=[
  {symbol:'BTCUSDT',name:'BTC / USDT',venue:'CRYPTO'},
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
-const START=1000000,RISK=.005,FEE=.0005,SLIPPAGE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
+const OWNER_EMAIL='foryourtravel17@gmail.com',START=1000000,RISK=.005,FEE=.0005,SLIPPAGE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
 const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stamp=t=>new Date(Number(t)*1000).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-function freshData(){return {startingCapital:START,realized:0,positions:[],history:[],lastBar:{},auto:true,updatedAt:null};}
+function freshData(){return {mode:'owner_synthetic_replay',startingCapital:START,realized:0,positions:[],history:[],lastBar:{},auto:true,updatedAt:null};}
 function normalizeData(value){
  if(!value||typeof value!=='object'||!Array.isArray(value.positions)||!Array.isArray(value.history))throw new Error('Saved paper account data is invalid. Contact the administrator.');
- const data={...freshData(),...value};
+ const data={...freshData(),...value,mode:'owner_synthetic_replay'};
  if(!data.lastBar||typeof data.lastBar!=='object'||Array.isArray(data.lastBar))data.lastBar={};
  data.positions=data.positions.map(p=>p&&typeof p==='object'?{...p,tf:p.tf||'1h'}:p);
  if(data.positions.length>MAX_OPEN||data.history.length>100)throw new Error('Saved paper account exceeds supported limits.');
@@ -31,11 +31,11 @@ async function loadData(){
  const {data,error}=await supabase.from('ae_paper_accounts').select('client_id,state').eq('user_id',state.user.id).maybeSingle();
  if(error)throw new Error('Could not load your cloud paper account: '+error.message);
  if(data){
-  if((state.client?.id||null)!==(data.client_id||null))throw new Error('Your cloud paper account is linked to a different investor profile. Contact the administrator.');
+  if(data.client_id!==null)throw new Error('Owner paper account must not be linked to a client profile.');
   return normalizeData(data.state);
  }
  const initial=loadLocalData();
- const {error:saveError}=await supabase.from('ae_paper_accounts').upsert({user_id:state.user.id,client_id:state.client?.id||null,state:initial,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ const {error:saveError}=await supabase.from('ae_paper_accounts').upsert({user_id:state.user.id,client_id:null,state:initial,updated_at:new Date().toISOString()},{onConflict:'user_id'});
  if(saveError)throw new Error('Could not initialize your cloud paper account: '+saveError.message);
  return initial;
 }
@@ -43,12 +43,12 @@ function setSyncStatus(value){const el=$('syncStatus');if(el)el.textContent=valu
 function saveData(){
  if(!state.data||!state.user)return;
  state.data.auto=state.auto;
- const userId=state.user.id,clientId=state.client?.id||null,snapshot=JSON.parse(JSON.stringify(state.data)),seq=++state.saveSeq;
+ const userId=state.user.id,snapshot=JSON.parse(JSON.stringify(state.data)),seq=++state.saveSeq;
  try{localStorage.setItem(state.accountKey,JSON.stringify(snapshot));}catch(_){setStatus('LOCAL CACHE FULL · CLOUD SYNC CONTINUES');}
  setSyncStatus('CLOUD SYNCING');
  state.persistQueue=state.persistQueue.then(async()=>{
   if(!state.user||state.user.id!==userId)return;
-  const {error}=await supabase.from('ae_paper_accounts').upsert({user_id:userId,client_id:clientId,state:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  const {error}=await supabase.from('ae_paper_accounts').upsert({user_id:userId,client_id:null,state:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   if(error)throw error;
   if(seq===state.saveSeq)setSyncStatus('CLOUD SYNCED');
  }).catch(error=>{if(seq===state.saveSeq){setSyncStatus('CLOUD SYNC FAILED');setStatus('PAPER SAVE FAILED · '+(error.message||'Retry required'));}});
@@ -57,15 +57,10 @@ function setStatus(text){$('dataStatus').textContent=text;}
 function showLogin(error=''){ $('loginView').classList.remove('hidden');$('terminalView').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginError').textContent=error; }
 function showTerminal(){ $('loginView').classList.add('hidden');$('terminalView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden'); }
 async function validateAccess(user){
- const {data:profile,error:pErr}=await supabase.from('ae_profiles').select('role,client_id').eq('user_id',user.id).maybeSingle();
- if(pErr)throw new Error('Could not verify AlphaEdge account access. Please retry.');
- if(!profile||!['admin','client','investor'].includes(profile.role))throw new Error('This account is not approved for the AlphaEdge investor demo.');
- if(profile.role==='admin'||profile.role==='investor')return {profile,client:null};
- if(!profile.client_id)throw new Error('Your investor profile is not linked to an AlphaEdge client account. Contact the administrator.');
- const {data:client,error:cErr}=await supabase.from('ae_clients').select('id,name,status,access,capital').eq('id',profile.client_id).maybeSingle();
- if(cErr||!client)throw new Error('Your demo account could not be found. Contact the administrator.');
- if(client.status!=='ACTIVE'||client.access!==true)throw new Error('Investor demo access is currently paused. Contact AlphaEdge support.');
- return {profile,client};
+ const {data:profile,error:pErr}=await supabase.from('ae_profiles').select('role').eq('user_id',user.id).maybeSingle();
+ if(pErr)throw new Error('Could not verify AlphaEdge owner access. Please retry.');
+ if(!window.AlphaEdgePaperEngine.isOwnerAccount(user,profile,OWNER_EMAIL))throw new Error('Private simulator access is restricted to the designated AlphaEdge owner admin account.');
+ return {profile,client:null};
 }
 async function enter(user){
  const access=await validateAccess(user);
@@ -101,9 +96,12 @@ async function logout(){if(state.timer)clearInterval(state.timer);state.timer=nu
 function ema(values,period){return window.AlphaEdgePaperEngine.ema(values,period);}
 function analyse(bars){return window.AlphaEdgePaperEngine.analyse(bars);}
 async function fetchBars(symbol,tf){
- let apiErr;
- try{const r=await fetch('/api/bars?symbol='+encodeURIComponent(symbol)+'&tf='+encodeURIComponent(tf),{cache:'no-store'});if(!r.ok)throw Error('Bars API '+r.status);const j=await r.json();if(!Array.isArray(j.bars)||j.bars.length<25)throw Error('Insufficient bars');if(j.delayed!==true||!['live','provider','unverified','fallback'].includes(j.source))throw Error('Bars API did not identify delayed source metadata');return {bars:j.bars,source:j.source==='fallback'?'fallback':j.source,executionEligible:j.executionEligible===true};}catch(e){apiErr=e;}
- const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});if(!r.ok)throw Error((apiErr?.message||'Bars API unavailable')+'; fallback unavailable');const j=await r.json(),bars=j?.timeframes?.[tf];if(!Array.isArray(bars)||bars.length<25)throw Error('No valid fallback bars');return {bars,source:'fallback',executionEligible:false};
+ // Owner-only simulator: read committed synthetic fixtures directly. Never call /api/bars or an external market-data provider.
+ const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});
+ if(!r.ok)throw Error('Local illustrative fixture unavailable');
+ const j=await r.json(),bars=j?.timeframes?.[tf];
+ if(!Array.isArray(bars)||bars.length<25||!String(j.notice||'').includes('ILLUSTRATIVE'))throw Error('No valid synthetic fixture for this market/timeframe');
+ return {bars,source:'illustrative',simulationEligible:true};
 }
 function openPaper(symbol,analysis){
  if(state.data.positions.length>=MAX_OPEN)return;
@@ -129,7 +127,9 @@ function closePaper(position,exit,reason,barTime){
  state.data.positions=state.data.positions.filter(p=>p.id!==position.id);
 }
 function processMarket(symbol,bars){
- const barKey=symbol+':'+state.tf,lastProcessed=Number(state.data.lastBar[barKey]||0);
+ const barKey=symbol+':'+state.tf,checkpoint=Number(state.data.lastBar[barKey]||0);
+ // First run replays the synthetic fixture from its first candle; later runs process only unseen candles.
+ const lastProcessed=checkpoint||Number(bars[0]?.time||0);
  const sequence=window.AlphaEdgePaperEngine.analyseSequence(bars,lastProcessed);
  for(const analysis of sequence){
   const bar=analysis.bar,barTime=Number(bar.time);
@@ -151,17 +151,17 @@ async function refreshAll(){
  if(state.busy||!state.user)return;state.busy=true;$('refreshBtn').disabled=true;
  try{
   const results=await Promise.all(markets.map(async m=>{try{const result=await fetchBars(m.symbol,state.tf);return {market:m,...result};}catch(e){return {market:m,error:e.message};}}));
-  let provider=0,unverified=0,fallback=0,failed=0;
+  let illustrative=0,failed=0;
   for(const result of results){
    if(result.error){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:result.error};continue;}
-   if(result.source==='fallback')fallback++;else if(result.source==='unverified')unverified++;else provider++;
+   if(result.source==='illustrative')illustrative++;
    const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
    const completed=[...new Map(valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000)).sort((a,b)=>a.time-b.time).map(b=>[b.time,b])).values()];
    if(completed.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient completed candles'};continue;}
-   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:stale?'Last completed candle is too old':(result.source==='fallback'?'Illustrative fallback · execution disabled':(!result.executionEligible?'Provider not approved for multi-user paper execution':'')),source:result.source==='fallback'?'FALLBACK':(result.source==='unverified'?'UNVERIFIED':'PROVIDER')};if(result.executionEligible===true&&result.source==='provider'&&!stale)processMarket(result.market.symbol,completed);
+   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);const ageSeconds=Math.floor(Date.now()/1000)-(Number(analysis.bar.time)+TF_SECONDS[state.tf]);const stale=result.source!=='illustrative'&&ageSeconds>TF_SECONDS[state.tf]*3;state.signals[result.market.symbol]={...analysis,side:stale?'STALE':analysis.side,detail:result.source==='illustrative'?'Local synthetic replay · external data disabled':(stale?'Last completed candle is too old':'Data not approved for simulation'),source:result.source==='illustrative'?'ILLUSTRATIVE':'UNAPPROVED'};if(result.source==='illustrative'&&result.simulationEligible===true)processMarket(result.market.symbol,completed);
   }
   state.data.updatedAt=Date.now();saveData();
-  setStatus('DELAYED · DISPLAY ONLY'+(unverified?' · '+unverified+' UNVERIFIED':'')+(provider?' · '+provider+' UNAPPROVED PROVIDER':'')+(fallback?' · '+fallback+' ILLUSTRATIVE':'')+(failed?' · PARTIAL DATA':''));
+  setStatus('SYNTHETIC · LOCAL FIXTURES ONLY'+(illustrative?' · '+illustrative+' MARKETS':'')+(failed?' · PARTIAL DATA':''));
   renderAll();
  }catch(e){setStatus('DATA UPDATE FAILED · '+e.message);}
  finally{state.busy=false;$('refreshBtn').disabled=false;}
