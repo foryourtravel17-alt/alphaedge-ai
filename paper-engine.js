@@ -1,6 +1,6 @@
 'use strict';
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.AlphaEdgePaperEngine=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
- const finite=n=>Number.isFinite(Number(n));
+ const finite=n=>typeof n==='number'&&Number.isFinite(n);
  function adverseFill(reference,side,action,slippageRate){
   if(!finite(reference)||Number(reference)<=0||!['BUY','SELL'].includes(side)||!['ENTRY','EXIT'].includes(action)||!finite(slippageRate)||slippageRate<0||slippageRate>=1)throw new Error('Invalid fill inputs');
   const adverse=(side==='BUY')===(action==='ENTRY');
@@ -9,7 +9,7 @@
  function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate){
   if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1)return 0;
   const perUnitRisk=stopDistance+entry*(2*feeRate+2*slippageRate);
-  return Number.isFinite(perUnitRisk)&&perUnitRisk>0?(equity*riskFraction)/perUnitRisk:0;
+  if(!Number.isFinite(perUnitRisk)||perUnitRisk<=0)return 0;\n  // Cash-only paper sizing: risk budget is a ceiling, never permission to use leverage.\n  const riskQty=(equity*riskFraction)/perUnitRisk;\n  const notionalQty=equity/entry;\n  return Math.max(0,Math.min(riskQty,notionalQty));
  }
  function ema(values,period){
   if(!Array.isArray(values)||!Number.isInteger(period)||period<1||values.length<period||!values.every(finite))throw new Error('Invalid EMA input');
@@ -49,9 +49,37 @@
   }
   return out;
  }
+ function validBar(b){
+  if(!b||typeof b!=='object')return false;
+  const keys=['time','open','high','low','close','volume'];
+  if(!keys.every(k=>finite(b[k])))return false;
+  const {time,open,high,low,close,volume}=b;
+  return time>0&&open>0&&high>0&&low>0&&close>0&&volume>=0&&high>=Math.max(open,low,close)&&low<=Math.min(open,high,close);
+ }
+ function normalizeBars(bars){
+  if(!Array.isArray(bars))throw new Error('Bars must be an array');
+  const byTime=new Map();
+  for(const b of bars){if(!validBar(b))continue;byTime.set(b.time,{time:b.time,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume});}
+  return [...byTime.values()].sort((a,b)=>a.time-b.time);
+ }
+ function isTradeableData(meta,nowSeconds,tfSeconds,maxAgeIntervals=3){
+  if(!meta||meta.delayed!==true||meta.source==='fallback'||meta.source==='illustrative')return false;
+  if(!finite(nowSeconds)||!finite(tfSeconds)||tfSeconds<=0||!finite(maxAgeIntervals)||maxAgeIntervals<1)return false;
+  const bars=normalizeBars(meta.bars||[]);if(bars.length<25)return false;
+  const last=bars[bars.length-1];
+  return last.time+tfSeconds<=nowSeconds&&nowSeconds-(last.time+tfSeconds)<=tfSeconds*maxAgeIntervals;
+ }
+ function eventKey(userId,symbol,timeframe,barTime,eventType){
+  if(![userId,symbol,timeframe,eventType].every(x=>typeof x==='string'&&x.length>0)||!finite(barTime)||barTime<=0)throw new Error('Invalid event identity');
+  return [userId,symbol,timeframe,String(barTime),eventType].join(':');
+ }
+ function positionKey(symbol,timeframe){
+  if(typeof symbol!=='string'||!symbol||typeof timeframe!=='string'||!timeframe)throw new Error('Invalid position identity');
+  return symbol+':'+timeframe;
+ }
  function netPnl(side,entry,exit,qty,feeRate){
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,netPnl,ema,rsi,atr,analyse,analyseSequence});
+ return Object.freeze({adverseFill,sizeQuantity,netPnl,ema,rsi,atr,analyse,analyseSequence,validBar,normalizeBars,isTradeableData,eventKey,positionKey});
 });
