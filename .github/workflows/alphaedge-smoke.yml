@@ -171,4 +171,6 @@ jobs:
           grep -q "client.status!=='ACTIVE'||client.access!==true" investor-demo.js
           grep -q 'MAX_OPEN=3' investor-demo.js
           grep -q 'localStorage' investor-demo.js
+          grep -q "state.auto=state.data.auto!==false" investor-demo.js
+          grep -q "symbol+':'+state.tf" investor-demo.js
           grep -q 'No real orders' investor-demo.html
