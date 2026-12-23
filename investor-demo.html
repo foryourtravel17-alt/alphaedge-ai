@@ -25,6 +25,8 @@
       <label>Email address<input id="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@example.com"></label>
       <label>Password<input id="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"></label>
       <button id="loginBtn" class="ae-btn ae-btn-primary" type="submit">OPEN DEMO TERMINAL</button>
+      <button id="resetPasswordBtn" class="ae-btn ae-btn-quiet" type="button">FORGOT PASSWORD? SEND RESET LINK</button>
+      <div id="recoveryPanel" class="hidden"><label>New password<input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters"></label><button id="saveNewPasswordBtn" class="ae-btn ae-btn-primary" type="button">SAVE NEW PASSWORD</button><p id="recoveryError" class="ae-error" role="alert"></p></div>
       <p id="loginError" class="ae-error" role="alert"></p>
       <small>Access is restricted to approved AlphaEdge accounts.</small>
     </form>
