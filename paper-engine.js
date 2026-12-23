@@ -69,7 +69,7 @@
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
  }
  function isTradeableData(meta,nowSeconds,tfSeconds,maxAgeIntervals=3){
-  if(!meta||meta.delayed!==true||meta.source==='fallback'||meta.source==='illustrative')return false;
+  if(!meta||meta.executionEligible!==true||meta.delayed!==true||meta.source!=='provider')return false;
   if(!finite(nowSeconds)||!finite(tfSeconds)||tfSeconds<=0||!finite(maxAgeIntervals)||maxAgeIntervals<1)return false;
   const bars=normalizeBars(meta.bars||[]);if(bars.length<25)return false;
   const last=bars[bars.length-1];
