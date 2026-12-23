@@ -172,6 +172,8 @@ jobs:
           grep -q 'eventKey(userId,p.symbol,p.tf,t,"CLOSE")' supabase/functions/paper-worker/index.ts
           grep -q 'const byTime=new Map<number,Bar>()' supabase/functions/paper-worker/index.ts
           grep -q 'MAX_BAR_AGE_SECONDS' supabase/functions/paper-worker/index.ts
+          grep -q 'const MARKET_DATA_APPROVED=false' supabase/functions/paper-worker/index.ts
+          grep -q 'if(!MARKET_DATA_APPROVED)return reply(503' supabase/functions/paper-worker/index.ts
           grep -q 'const startingCapital=s.startingCapital,realized=s.realized??0' supabase/functions/paper-worker/index.ts
           grep -q 'sizingEquity(state.data.startingCapital,state.data.realized)' investor-demo.js
           grep -q 'grant execute on function public.ae_paper_worker_commit' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
