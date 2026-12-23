@@ -162,6 +162,33 @@ async function refreshAll(){
  finally{state.busy=false;$('refreshBtn').disabled=false;}
 }
 function unrealized(){return state.data.positions.reduce((sum,p)=>{const mark=Number(p.mark||p.entry);const fill=window.AlphaEdgePaperEngine.adverseFill(mark,p.side,'EXIT',SLIPPAGE);return sum+window.AlphaEdgePaperEngine.netPnl(p.side,p.entry,fill,p.qty,FEE);},0);}
+function renderAnalytics(){
+ const closed=state.data.history,wins=closed.filter(t=>Number(t.net)>0),losses=closed.filter(t=>Number(t.net)<0);
+ const avg=a=>a.length?a.reduce((s,t)=>s+Number(t.net),0)/a.length:0;
+ const grossWin=wins.reduce((s,t)=>s+Number(t.net),0),grossLoss=Math.abs(losses.reduce((s,t)=>s+Number(t.net),0));
+ const risk=state.data.positions.reduce((s,p)=>s+Math.abs(Number(p.entry)-Number(p.stop))*Number(p.qty),0);
+ const exposure=state.data.positions.reduce((s,p)=>s+Number(p.entry)*Number(p.qty),0);
+ const equity=state.data.startingCapital+state.data.realized+unrealized();
+ $('analyticsTrades').textContent=String(closed.length);
+ $('analyticsWinLoss').textContent=wins.length+' wins · '+losses.length+' losses';
+ $('analyticsAvgWin').textContent=money(avg(wins));$('analyticsAvgLoss').textContent=money(avg(losses));
+ $('analyticsProfitFactor').textContent=grossLoss?(grossWin/grossLoss).toFixed(2):grossWin?'∞':'—';
+ $('analyticsOpenRisk').textContent=money(risk);
+ $('analyticsRiskPct').textContent=(equity>0?risk/equity*100:0).toFixed(2)+'% of simulated equity';
+ $('analyticsExposure').textContent=money(exposure);
+ $('analyticsUpdated').textContent='Updated '+(state.data.updatedAt?new Date(state.data.updatedAt).toLocaleString('en-IN'):'when market data refreshes');
+}
+function filteredHistory(){
+ const market=$('historyMarket')?.value||'ALL',result=$('historyResult')?.value||'ALL';
+ return state.data.history.filter(t=>(market==='ALL'||t.symbol===market)&&(result==='ALL'||(result==='WIN'?Number(t.net)>0:Number(t.net)<0)));
+}
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"';}
+function exportHistoryCsv(){
+ const rows=[['Closed at','Market','Side','Entry','Exit','Net P&L INR','Exit reason','Opened at'],...filteredHistory().map(t=>[new Date(t.closedAt).toISOString(),t.symbol,t.side,t.entry,t.exit,t.net,t.reason,new Date(t.openedAt).toISOString()])];
+ const csv=rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='alphaedge-paper-trade-history.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
 function renderMetrics(){
  const u=unrealized(),net=state.data.realized+u,equity=state.data.startingCapital+net,closed=state.data.history;
  $('startingCapital').textContent=money(state.data.startingCapital);$('equity').textContent=money(equity);$('realizedPnl').textContent=money(state.data.realized);$('openCount').textContent=String(state.data.positions.length);$('equityChange').textContent=(net>=0?'+':'')+money(net)+' net P&L';$('equityChange').className=net>=0?'ae-positive':'ae-negative';
@@ -176,7 +203,7 @@ function renderPositions(){
  $('positionsBody').innerHTML=rows||'<tr><td colspan="7" class="ae-empty">No open paper positions.</td></tr>';
 }
 function renderHistory(){
- const rows=state.data.history.slice(0,30).map(t=>'<tr><td>'+stamp(t.closedAt/1000)+'</td><td>'+safe(t.symbol)+'</td><td class="'+(t.side==='BUY'?'ae-positive':'ae-negative')+'">'+t.side+'</td><td>'+fmt(t.entry,2)+' → '+fmt(t.exit,2)+'</td><td>'+safe(t.reason)+'</td><td class="'+(t.net>=0?'ae-positive':'ae-negative')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
+ const rows=filteredHistory().slice(0,100).map(t=>'<tr><td>'+stamp(t.closedAt/1000)+'</td><td>'+safe(t.symbol)+'</td><td class="'+(t.side==='BUY'?'ae-positive':'ae-negative')+'">'+t.side+'</td><td>'+fmt(t.entry,2)+' → '+fmt(t.exit,2)+'</td><td>'+safe(t.reason)+'</td><td class="'+(t.net>=0?'ae-positive':'ae-negative')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
  $('historyBody').innerHTML=rows||'<tr><td colspan="6" class="ae-empty">No closed paper trades yet.</td></tr>';
 }
 function renderChart(){
@@ -199,11 +226,14 @@ function renderChart(){
 function renderEngine(){
  $('engineState').textContent='AUTO PAPER: '+(state.auto?'ON':'PAUSED');$('engineState').classList.toggle('ae-flag-muted',!state.auto);$('autoToggle').textContent=state.auto?'PAUSE ENGINE':'RESUME ENGINE';
 }
-function renderAll(){if(!state.data)return;renderMetrics();renderSignals();renderPositions();renderHistory();renderEngine();renderChart();}
+function renderAll(){if(!state.data)return;renderMetrics();renderAnalytics();renderSignals();renderPositions();renderHistory();renderEngine();renderChart();}
 function bind(){
  $('loginForm').addEventListener('submit',login);$('logoutBtn').addEventListener('click',logout);
  $('resetPasswordBtn').addEventListener('click',requestPasswordReset);
  $('saveNewPasswordBtn').addEventListener('click',saveRecoveredPassword);
+ $('exportCsvBtn').addEventListener('click',exportHistoryCsv);
+ $('historyMarket').addEventListener('change',renderHistory);
+ $('historyResult').addEventListener('change',renderHistory);
  $('refreshBtn').addEventListener('click',refreshAll);
  $('autoToggle').addEventListener('click',()=>{state.auto=!state.auto;renderEngine();saveData();});
  $('marketSelect').addEventListener('change',e=>{state.symbol=e.target.value;renderChart();});
