@@ -33,7 +33,8 @@
   for(let i=period;i<tr.length;i++){value=(value*(period-1)+tr[i])/period;out.push(value);}return out;
  }
  function analyse(bars){
-  if(!Array.isArray(bars)||bars.length<25)throw new Error('At least 25 candles are required');
+  bars=normalizeBars(bars);
+  if(bars.length<25)throw new Error('At least 25 valid candles are required');
   const closes=bars.map(b=>Number(b.close));if(!closes.every(v=>Number.isFinite(v)&&v>0))throw new Error('Invalid close series');
   const fast=ema(closes,9),slow=ema(closes,21),rv=rsi(closes,14),av=atr(bars,14),last=bars.length-1;
   const side=fast[last]>slow[last]&&rv[last]>=52?'BUY':fast[last]<slow[last]&&rv[last]<=48?'SELL':'HOLD';
@@ -41,7 +42,8 @@
   return {side,rsi:rv[last],emaFast:fast[last],emaSlow:slow[last],atr:av[last],price,bar:bars[last],strength};
  }
  function analyseSequence(bars,afterTime=0){
-  if(!Array.isArray(bars)||bars.length<25||!finite(afterTime)||Number(afterTime)<0)throw new Error('Invalid candle sequence');
+  bars=normalizeBars(bars);
+  if(bars.length<25||!finite(afterTime)||Number(afterTime)<0)throw new Error('Invalid candle sequence');
   if(Number(afterTime)===0)return [analyse(bars)];
   const out=[];
   for(let i=24;i<bars.length;i++){
