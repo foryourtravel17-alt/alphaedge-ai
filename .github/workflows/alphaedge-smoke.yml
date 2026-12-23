@@ -154,8 +154,17 @@ jobs:
           node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/alphaedge-bars.json','utf8')); if(x.symbol!=='NIFTY'||x.tf!=='1d'||!Array.isArray(x.bars)||!['live','unverified','fallback','provider'].includes(x.source)||x.delayed!==true||x.executionEligible!==false||!x.bars.length) throw new Error('Bars API response shape or execution policy invalid')"
           grep -q "source: SYMBOLS\[symbol\].provider === 'yahoo' ? 'unverified' : 'provider'" api/bars.js
           grep -q 'executionEligible: false' api/bars.js
-          grep -q 'result.executionEligible===true' investor-demo.js
-          grep -q 'Provider not approved for multi-user paper execution' investor-demo.js
+          grep -q 'isOwnerAccount(user,profile,OWNER_EMAIL)' investor-demo.js
+          grep -q "source==='illustrative'&&result.simulationEligible===true" investor-demo.js
+          ! grep -q "fetch('/api/bars" investor-demo.js
+          grep -q 'Local synthetic replay' investor-demo.js
+          grep -q 'owner-only access requires the exact designated admin identity' tests/paper-engine.test.js
+          test -f supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'ae_paper_accounts_owner_read' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'ae_paper_accounts_owner_insert' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'ae_paper_accounts_owner_update' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q "foryourtravel17@gmail.com" supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'client_id is null' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
 
       - name: Check staged server-side paper worker guardrails
         run: |
