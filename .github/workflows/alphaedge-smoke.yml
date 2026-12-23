@@ -174,5 +174,6 @@ jobs:
           grep -q "state.auto=state.data.auto!==false" investor-demo.js
           grep -q "symbol+':'+state.tf" investor-demo.js
           grep -q 'tf:state.tf' investor-demo.js
+          grep -q 'x.tf===state.tf' investor-demo.js
           grep -q 'TIMEFRAME' investor-demo.html
           grep -q 'No real orders' investor-demo.html
