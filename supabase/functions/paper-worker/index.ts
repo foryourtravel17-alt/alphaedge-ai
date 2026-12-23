@@ -27,6 +27,17 @@ async function getBars(symbol:string):Promise<Bar[]>{
  const now=Math.floor(Date.now()/1000);const byTime=new Map<number,Bar>();for(const b of rows){if(valid(b))byTime.set(b.time,b);}const done=[...byTime.values()].filter(b=>b.time+TF_SECONDS<=now&&now-(b.time+TF_SECONDS)<=MAX_BAR_AGE_SECONDS).sort((a,b)=>a.time-b.time);
  if(done.length<25)throw new Error("insufficient_completed_market_bars");return done.slice(-120);
 }
+async function isDesignatedOwner(userId:string):Promise<boolean>{
+ try{
+  const r=await fetch(PROJECT_URL+"/auth/v1/admin/users/"+encodeURIComponent(userId),{
+   headers:{apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,accept:"application/json"},
+   signal:AbortSignal.timeout(8000),cache:"no-store"
+  });
+  if(!r.ok)return false;
+  const user=await r.json();
+  return typeof user.email==="string"&&user.email.trim().toLowerCase()==="foryourtravel17@gmail.com";
+ }catch(_){return false;}
+}
 async function db(path:string,init:RequestInit={}){const r=await fetch(PROJECT_URL+"/rest/v1/"+path,{...init,headers:{apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,"content-type":"application/json",...(init.headers||{})},cache:"no-store"});if(!r.ok)throw new Error("database_request_failed_"+r.status);return r.status===204?null:r.json();}
 function closePos(s:any,p:any,price:number,reason:string,t:number,events:EventRow[],userId:string){const exit=fill(price,p.side,false),net=pnl(p.side,p.entry,exit,p.qty);s.realized=Number(s.realized||0)+net;const trade={id:p.id,symbol:p.symbol,side:p.side,entry:p.entry,exit,net,reason,openedAt:p.openedAt,closedAt:Date.now(),barTime:t};s.history.unshift(trade);s.history=s.history.slice(0,100);events.push({event_key:eventKey(userId,p.symbol,p.tf,t,"CLOSE"),event_type:"CLOSE",symbol:p.symbol,timeframe:p.tf,bar_time:t,payload:trade});s.positions=s.positions.filter((x:any)=>x.id!==p.id);}
 function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string){
@@ -74,12 +85,9 @@ Deno.serve(async(req:Request)=>{
     if(!a.state||a.state.auto===false){skipped++;continue;}
     const profiles=await db("ae_profiles?select=role,client_id&user_id=eq."+encodeURIComponent(a.user_id)+"&limit=1");
     const profile=Array.isArray(profiles)?profiles[0]:null;
-    if(!profile||!["admin","client","investor"].includes(profile.role)||((profile.role==="client")&&(!profile.client_id||profile.client_id!==a.client_id))){skipped++;continue;}
-    if(profile.role==="client"){
-      const clients=await db("ae_clients?select=status,access&id=eq."+encodeURIComponent(profile.client_id)+"&limit=1");
-      const client=Array.isArray(clients)?clients[0]:null;
-      if(!client||client.status!=="ACTIVE"||client.access!==true){skipped++;continue;}
-    }
+    // Match the staged owner-only RLS policy even though service_role bypasses RLS.
+    // Fail closed for every client, investor, mismatched account, or unverifiable Auth identity.
+    if(!profile||profile.role!=="admin"||profile.client_id!==null||a.client_id!==null||!(await isDesignatedOwner(a.user_id))){skipped++;continue;}
     const next=structuredClone(a.state),events:EventRow[]=[];
     for(const symbol of SYMBOLS){if(marketBars[symbol])process(next,symbol,marketBars[symbol],events,a.user_id);}
     next.updatedAt=Date.now();
