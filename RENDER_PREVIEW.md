@@ -2,7 +2,7 @@
 
 This deployment target is a **separate preview**, not a replacement for the existing Vercel production site.
 
-- Render service name: `alphaedge-ai-preview`
+- Render service name: `alphaedge-ai-preview-3ifg`
 - Source branch: `feature/paper-engine-safety-v2`
 - Hosting mode: free static site on Render's global CDN.
 - Build command: `node scripts/build-render-static.js`
@@ -14,8 +14,16 @@ The build script intentionally publishes only the browser-facing HTML, CSS, Java
 
 The charts and replay labs read the committed fixture JSON directly. They do not call `/api/bars`, so the Render static preview does not publish a fake or nonfunctional API route.
 
-## Important connection gate
+## Supabase origin integration
 
-The Supabase `client-dashboard` Edge Function currently allows the Vercel production origin and local development origins only. The Render domain must be known first, then explicitly added to the Edge Function CORS allowlist and to any required Supabase Auth redirect allowlist before testing the client dashboard's authenticated flows on Render. No Supabase production function, Auth setting, database, RLS policy, migration, worker or cron has been changed by this preview setup.
+The Supabase `client-dashboard` Edge Function CORS allowlist now includes:
 
-The Render site is not live until its Blueprint is applied in the confirmed Render workspace. The existing Vercel production site remains unchanged.
+- Existing Vercel production origin: `https://alphaedge-ai-chi.vercel.app`
+- Render preview origin: `https://alphaedge-ai-preview-3ifg.onrender.com`
+- Existing localhost development origins.
+
+The updated function is deployed as version 12. It preserves its existing private-link validation and request/payment handling. No database schema, RLS policy, Auth setting, paper-worker code, provider configuration, or cron schedule was changed in this CORS update.
+
+Supabase Auth redirect settings were not changed. Any email/password-reset flow that redirects back to the Render hostname may still require that hostname to be added to the project's Auth redirect URL allowlist.
+
+The existing Vercel production site remains unchanged.
