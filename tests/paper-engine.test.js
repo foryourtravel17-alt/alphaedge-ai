@@ -50,18 +50,19 @@ test('bar normalization sorts and deduplicates timestamps deterministically',()=
 test('fresh completed delayed provider bars are eligible only inside the maximum age window',()=>{
  const bars=Array.from({length:30},(_,i)=>({time:1000+i*3600,open:100,high:101,low:99,close:100,volume:1}));
  const closedAt=bars.at(-1).time+3600;
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt+1,3600),true);
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt+3600*3,3600),true);
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt+3600*3+1,3600),false);
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},closedAt-1,3600),false);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},closedAt+1,3600),true);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},closedAt+3600*3,3600),true);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},closedAt+3600*3+1,3600),false);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},closedAt-1,3600),false);
 });
+test('unverified or non-approved provider metadata is never tradeable',()=>{const bars=Array.from({length:30},(_,i)=>({time:1000+i*60,open:100,high:101,low:99,close:100,volume:1}));assert.equal(engine.isTradeableData({source:'unverified',executionEligible:false,delayed:true,bars},3000,60),false);assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},3000,60),false);assert.equal(engine.isTradeableData({source:'provider',executionEligible:false,delayed:true,bars},3000,60),false);});
 test('fallback, stale, unfinished and insufficient data are never tradeable',()=>{
  const bars=Array.from({length:30},(_,i)=>({time:1000+i*60,open:100,high:101,low:99,close:100,volume:1}));
  assert.equal(engine.isTradeableData({source:'fallback',delayed:true,bars},3000,60),false);
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},3000,60),false);
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars:bars.slice(0,20)},3000,60),false);
- assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},10000,60),false);
- assert.equal(engine.isTradeableData({source:'provider',delayed:false,bars},3000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},3000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars:bars.slice(0,20)},3000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},10000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:false,bars},3000,60),false);
 });
 test('event keys are deterministic and isolate user, symbol and timeframe',()=>{
  const a=engine.eventKey('u1','NIFTY','1h',123,'OPEN');
