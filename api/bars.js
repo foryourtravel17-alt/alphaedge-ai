@@ -124,10 +124,12 @@ module.exports = async function barsHandler(req, res) {
   try {
     const liveBars = await fetchUpstream(symbol, tf);
     if (!validBars(liveBars)) throw new Error('Upstream returned invalid bars');
-    payload = { symbol, tf, bars: liveBars.slice(-MAX_BARS), source: 'live', delayed: true };
+    // Free broker/public feeds are not cleared for redistribution or virtual trading in this multi-user app.
+    // Keep provider data display-only until written permission for this exact use is verified.
+    payload = { symbol, tf, bars: liveBars.slice(-MAX_BARS), source: SYMBOLS[symbol].provider === 'yahoo' ? 'unverified' : 'provider', delayed: true, executionEligible: false };
   } catch (_) {
     try {
-      payload = { symbol, tf, bars: fallbackBars(symbol, tf), source: 'fallback', delayed: true };
+      payload = { symbol, tf, bars: fallbackBars(symbol, tf), source: 'fallback', delayed: true, executionEligible: false };
     } catch (fallbackError) {
       return json(res, 503, { error: 'Bars temporarily unavailable', delayed: true });
     }
