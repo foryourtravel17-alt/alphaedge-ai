@@ -9,7 +9,8 @@
  function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure=0){
   if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1||currentExposure<0||currentExposure>=equity)return 0;
   const perUnitRisk=stopDistance+entry*(2*feeRate+2*slippageRate);
-  if(!Number.isFinite(perUnitRisk)||perUnitRisk<=0)return 0;\n  // Cash-only paper sizing: risk budget is a ceiling, never permission to use leverage.\n  const riskQty=(equity*riskFraction)/perUnitRisk;\n  const notionalQty=(equity-currentExposure)/entry;\n  return Math.max(0,Math.min(riskQty,notionalQty));
+  if(!Number.isFinite(perUnitRisk)||perUnitRisk<=0)return 0;
+  // Cash-only paper sizing: risk budget is a ceiling, never permission to use leverage.\n  const riskQty=(equity*riskFraction)/perUnitRisk;\n  const notionalQty=(equity-currentExposure)/entry;\n  return Math.max(0,Math.min(riskQty,notionalQty));
  }
  function ema(values,period){
   if(!Array.isArray(values)||!Number.isInteger(period)||period<1||values.length<period||!values.every(finite))throw new Error('Invalid EMA input');
