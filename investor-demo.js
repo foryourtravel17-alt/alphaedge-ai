@@ -108,7 +108,7 @@ async function fetchBars(symbol,tf){
 function openPaper(symbol,analysis){
  if(state.data.positions.length>=MAX_OPEN)return;
  const existing=state.data.positions.some(p=>p.symbol===symbol&&p.tf===state.tf);if(existing)return;
- const reference=analysis.price,stopDistance=Math.max(analysis.atr*1.5,reference*.002),qty=window.AlphaEdgePaperEngine.sizeQuantity(state.data.startingCapital+state.data.realized+unrealized(),RISK,reference,stopDistance,FEE,SLIPPAGE),entry=window.AlphaEdgePaperEngine.adverseFill(reference,analysis.side,'ENTRY',SLIPPAGE);
+ const reference=analysis.price,stopDistance=Math.max(analysis.atr*1.5,reference*.002),qty=window.AlphaEdgePaperEngine.sizeQuantity(state.data.startingCapital+state.data.realized+unrealized(),RISK,reference,stopDistance,FEE,SLIPPAGE,state.data.positions.reduce((sum,p)=>sum+Number(p.entry)*Number(p.qty),0)),entry=window.AlphaEdgePaperEngine.adverseFill(reference,analysis.side,'ENTRY',SLIPPAGE);
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
  const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK;
  if(!Number.isFinite(qty)||qty<=0)return;
