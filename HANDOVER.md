@@ -1,7 +1,7 @@
 <!-- // FILE: HANDOVER.md -->
 # AlphaEdge AI — Complete Project Handover
 
-Last reviewed: 16 December 2026
+Last reviewed: 23 December 2026
 
 This is the operational handover for the AlphaEdge AI client portal and admin console. It distinguishes verified implementation from features that are deliberately disabled or still require owner action. It does not contain passwords, private client links, payment credentials, or server secrets.
 
@@ -243,3 +243,14 @@ This is a technical handover of the current implementation, not a claim that the
 - Node-native tests cover deterministic indicator calculations, strategy output, fill direction, fees, risk sizing, and candle-sequence replay. On refresh, the engine evaluates every available completed candle newer than the saved `lastBar` checkpoint in chronological order; on a first run with no checkpoint it evaluates only the newest completed candle, avoiding synthetic trades across the entire historical fixture. This is still a browser-driven paper simulator, not a server scheduler. Verify the latest commit's GitHub Actions result before treating the branch as CI-verified.
 - Server-side scheduled execution is intentionally not enabled. The current browser refresh runner is not 24/7. A server runner remains blocked on an idempotent database execution ledger, concurrency/locking, data-provider freshness and terms, authenticated invocation, RLS review, rate limits, and cost assessment.
 - No broker integration, real orders, deposits, payments, custody, payouts, or performance guarantees are present.
+
+## 16. Latest paper-engine verification and remaining release gates — 23 December 2026
+
+- Latest checked paper-engine branch commit before this handover update: `768c7fffd63cded3019238d82d64f3e35db7c970`. GitHub Actions run 82 passed: 11/11 paper-engine tests and static smoke checks. PR event skips production-route reachability; signed-in browser acceptance remains outstanding.
+- Supabase production project was read-only audited. `ae_paper_accounts` has RLS enabled and owner/admin policies. A partial index on non-null `client_id` was applied as migration `20261223181840_index_paper_account_client_id` and verified in `pg_indexes`; matching migration file is in this feature branch.
+- Supabase security advisor still reports leaked-password protection disabled. This is an Auth dashboard/plan setting and has not been changed.
+- `pg_cron` and `pg_net` are available in the extension catalog but were not enabled (installed_version is null). No scheduler is configured.
+- No server-side paper worker is deployed. A secure scheduler still requires an owner-controlled secret stored safely, an independently reviewed server worker, transactional idempotency/locking, provider-data freshness/terms approval, and monitored acceptance runs. Do not schedule or enable the worker until those checks and credentials are completed.
+- The current bars sources (Yahoo Finance for indices, Binance public API for crypto) are marked delayed and are not an exchange execution feed. Never describe them as live or suitable for real-money trading.
+- The browser timer is a foreground/demo refresh mechanism only; it is not 24/7.
+- No live trading, broker connectivity, funds, payment collection, custody, payout or investment-return claims are enabled.
