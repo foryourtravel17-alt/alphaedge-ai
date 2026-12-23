@@ -1,6 +1,4 @@
 // FILE: supabase/functions/client-dashboard/index.ts
-// Client dashboard API authenticated by Supabase email/password sessions.
-// The legacy private-link token is intentionally not accepted by this endpoint.
 const allowedOrigins = new Set([
   "https://alphaedge-ai-chi.vercel.app",
   "https://alphaedge-ai-preview-3ifg.onrender.com",
@@ -8,16 +6,15 @@ const allowedOrigins = new Set([
   "http://127.0.0.1:8000",
 ]);
 
-function corsHeaders(origin: string | null) {
-  return {
-    "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin)
-      ? origin
-      : "https://alphaedge-ai-chi.vercel.app",
-    "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Vary": "Origin",
-  };
-}
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin)
+    ? origin
+    : "https://alphaedge-ai-chi.vercel.app",
+  "Access-Control-Allow-Headers": "apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+
 function json(status: number, body: unknown, origin: string | null) {
   return new Response(JSON.stringify(body), {
     status,
@@ -28,131 +25,113 @@ function json(status: number, body: unknown, origin: string | null) {
     },
   });
 }
-function getServiceKey(): string {
-  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  let key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  if (raw) {
-    try {
-      const keys = JSON.parse(raw);
-      key = keys.default || key;
-    } catch {
-      throw new Error("server_configuration_error");
-    }
-  }
-  return key;
-}
-async function getRows<T>(url: string, serviceKey: string): Promise<T[]> {
-  const response = await fetch(url, {
-    headers: { apikey: serviceKey, Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    const detail = await response.text();
-    console.error("Supabase read failed:", response.status, detail.slice(0, 300));
-    throw new Error("database_unavailable");
-  }
-  const rows = await response.json();
-  return Array.isArray(rows) ? rows as T[] : [];
-}
-async function postRow(url: string, serviceKey: string, body: unknown): Promise<Response> {
-  return await fetch(url, {
-    method: "POST",
-    headers: {
-      apikey: serviceKey,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      Prefer: "return=representation",
-    },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
-  if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
-  if (origin && !allowedOrigins.has(origin)) return json(403, { error: "origin_not_allowed" }, origin);
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders(origin) });
+  }
+  if (req.method !== "POST") {
+    return json(405, { error: "method_not_allowed" }, origin);
+  }
+  if (origin && !allowedOrigins.has(origin)) {
+    return json(403, { error: "origin_not_allowed" }, origin);
+  }
+
+  let payload: { id?: unknown; token?: unknown; action?: unknown; method?: unknown; ref?: unknown; request_type?: unknown; amount?: unknown };
+  try {
+    payload = await req.json();
+  } catch {
+    return json(400, { error: "invalid_request" }, origin);
+  }
+
+  const id = typeof payload.id === "string" ? payload.id.trim() : "";
+  const token = typeof payload.token === "string" ? payload.token.trim() : "";
+  if (!/^CL-[A-Z0-9-]{3,40}$/i.test(id) || token.length < 16 || token.length > 256) {
+    return json(401, { error: "invalid_link" }, origin);
+  }
+
+  const projectUrl = Deno.env.get("SUPABASE_URL");
+  const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const legacySecret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  let secretKey = legacySecret || "";
+
+  if (secretKeysRaw) {
+    try {
+      const keys = JSON.parse(secretKeysRaw);
+      secretKey = keys.default || secretKey;
+    } catch {
+      return json(500, { error: "server_configuration_error" }, origin);
+    }
+  }
+  if (!projectUrl || !secretKey) {
+    return json(500, { error: "server_configuration_error" }, origin);
+  }
 
   try {
-    const projectUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = getServiceKey();
-    if (!projectUrl || !serviceKey) return json(500, { error: "server_configuration_error" }, origin);
+    const tokenHash = await sha256Hex(token);
 
-    const authHeader = req.headers.get("authorization") || "";
-    const userToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-    if (!userToken) return json(401, { error: "login_required" }, origin);
-
-    const userResponse = await fetch(projectUrl + "/auth/v1/user", {
-      headers: { apikey: serviceKey, Authorization: "Bearer " + userToken },
-      cache: "no-store",
-    });
-    if (!userResponse.ok) return json(401, { error: "invalid_session" }, origin);
-    const user = await userResponse.json();
-    if (typeof user.id !== "string" || !user.id) return json(401, { error: "invalid_session" }, origin);
-
-    const profileQuery = new URLSearchParams({
-      select: "role,client_id",
-      user_id: "eq." + user.id,
-      limit: "1",
-    });
-    const profiles = await getRows<{ role: string; client_id: string | null }>(
-      projectUrl + "/rest/v1/ae_profiles?" + profileQuery.toString(),
-      serviceKey,
-    );
-    const profile = profiles[0];
-    if (!profile || profile.role !== "client" || !profile.client_id) {
-      return json(403, { error: "client_account_not_linked" }, origin);
-    }
-    const clientId = profile.client_id;
-
-    let payload: {
-      action?: unknown;
-      method?: unknown;
-      ref?: unknown;
-      request_type?: unknown;
-      amount?: unknown;
-    } = {};
-    try {
-      payload = await req.json();
-    } catch {
-      return json(400, { error: "invalid_request" }, origin);
-    }
-    const action = typeof payload.action === "string" ? payload.action : "";
-
-    const clientQuery = new URLSearchParams({
-      select: "id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,payment_method,payment_ref,payment_claimed_at",
-      id: "eq." + clientId,
-      limit: "1",
-    });
-    const clients = await getRows<Record<string, unknown>>(
-      projectUrl + "/rest/v1/ae_clients?" + clientQuery.toString(),
-      serviceKey,
-    );
-    const client = clients[0];
-    if (!client) return json(403, { error: "client_record_unavailable" }, origin);
-
-    if (action === "list_requests") {
-      if (client.status !== "ACTIVE" || client.access !== true) {
+    if (payload.action === "list_requests") {
+      const clientQuery = new URLSearchParams({
+        select: "id,status,access",
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
+        limit: "1",
+      });
+      const clientResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + clientQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!clientResponse.ok) {
+        const diagnostic = await clientResponse.text();
+        console.error("Client request history validation failed:", clientResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_history_unavailable" }, origin);
+      }
+      const clientRows = await clientResponse.json();
+      const requestClient = Array.isArray(clientRows) ? clientRows[0] : null;
+      if (!requestClient) return json(401, { error: "invalid_link" }, origin);
+      if (requestClient.status !== "ACTIVE" || requestClient.access !== true) {
         return json(403, { error: "account_not_active" }, origin);
       }
+
       const requestQuery = new URLSearchParams({
         select: "id,request_type,amount,status,created_at,updated_at",
-        client_id: "eq." + clientId,
+        client_id: "eq." + id,
         order: "created_at.desc",
         limit: "20",
       });
-      const requests = await getRows<Record<string, unknown>>(
+      const requestResponse = await fetch(
         projectUrl + "/rest/v1/ae_client_requests?" + requestQuery.toString(),
-        serviceKey,
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
       );
-      return json(200, { requests }, origin);
+      if (!requestResponse.ok) {
+        const diagnostic = await requestResponse.text();
+        console.error("Client request history lookup failed:", requestResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_history_unavailable" }, origin);
+      }
+      const requestRows = await requestResponse.json();
+      return json(200, { requests: Array.isArray(requestRows) ? requestRows : [] }, origin);
     }
 
-    if (action === "submit_request") {
-      if (client.status !== "ACTIVE" || client.access !== true) {
-        return json(403, { error: "account_not_active" }, origin);
-      }
+    if (payload.action === "submit_request") {
       const requestType = typeof payload.request_type === "string"
         ? payload.request_type.trim().toUpperCase()
         : "";
@@ -161,52 +140,125 @@ Deno.serve(async (req: Request) => {
           !Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) {
         return json(400, { error: "invalid_request_amount" }, origin);
       }
-      const insertResponse = await postRow(
+
+      const clientQuery = new URLSearchParams({
+        select: "id,status,access",
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
+        limit: "1",
+      });
+      const clientResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + clientQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!clientResponse.ok) {
+        const diagnostic = await clientResponse.text();
+        console.error("Client request validation failed:", clientResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "request_service_unavailable" }, origin);
+      }
+      const clientRows = await clientResponse.json();
+      const requestClient = Array.isArray(clientRows) ? clientRows[0] : null;
+      if (!requestClient) return json(401, { error: "invalid_link" }, origin);
+      if (requestClient.status !== "ACTIVE" || requestClient.access !== true) {
+        return json(403, { error: "account_not_active" }, origin);
+      }
+
+      const insertResponse = await fetch(
         projectUrl + "/rest/v1/ae_client_requests",
-        serviceKey,
-        { client_id: clientId, request_type: requestType, amount, status: "PENDING" },
+        {
+          method: "POST",
+          headers: {
+            apikey: secretKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify({
+            client_id: id,
+            request_type: requestType,
+            amount,
+            status: "PENDING",
+          }),
+          cache: "no-store",
+        },
       );
       if (!insertResponse.ok) {
-        const detail = await insertResponse.text();
-        console.error("Client request insert failed:", insertResponse.status, detail.slice(0, 300));
+        const diagnostic = await insertResponse.text();
+        console.error("Client request insert failed:", insertResponse.status, diagnostic.slice(0, 300));
         return json(503, { error: "request_submission_unavailable" }, origin);
       }
-      const rows = await insertResponse.json();
-      const saved = Array.isArray(rows) ? rows[0] : null;
-      if (!saved) return json(503, { error: "request_submission_unavailable" }, origin);
+      const savedRequests = await insertResponse.json();
+      const savedRequest = Array.isArray(savedRequests) ? savedRequests[0] : null;
+      if (!savedRequest) return json(503, { error: "request_submission_unavailable" }, origin);
       return json(201, { request: {
-        id: saved.id,
-        request_type: saved.request_type,
-        amount: saved.amount,
-        status: saved.status,
-        created_at: saved.created_at,
+        id: savedRequest.id,
+        request_type: savedRequest.request_type,
+        amount: savedRequest.amount,
+        status: savedRequest.status,
+        created_at: savedRequest.created_at,
       } }, origin);
     }
 
-    if (action === "submit_payment") {
-      if (client.status !== "AWAITING_PAYMENT" || client.access === true) {
-        return json(403, { error: "payment_not_available" }, origin);
-      }
+    if (payload.action === "submit_payment") {
       const method = typeof payload.method === "string" ? payload.method.trim().toUpperCase() : "";
       const reference = typeof payload.ref === "string" ? payload.ref.trim() : "";
       if (!["UPI", "USDT"].includes(method) || reference.length < 3 || reference.length > 180) {
         return json(400, { error: "invalid_payment_reference" }, origin);
       }
-      const settingsQuery = new URLSearchParams({
-        select: "payments_enabled",
-        id: "eq.1",
+
+      const paymentClientQuery = new URLSearchParams({
+        select: "id,status,access",
+        id: "eq." + id,
+        access_token_hash: "eq." + tokenHash,
         limit: "1",
       });
-      const settings = await getRows<{ payments_enabled: boolean }>(
-        projectUrl + "/rest/v1/ae_settings?" + settingsQuery.toString(),
-        serviceKey,
+      const paymentClientResponse = await fetch(
+        projectUrl + "/rest/v1/ae_clients?" + paymentClientQuery.toString(),
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
       );
-      if (settings[0]?.payments_enabled !== true) {
+      if (!paymentClientResponse.ok) {
+        const diagnostic = await paymentClientResponse.text();
+        console.error("Payment client validation failed:", paymentClientResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "payment_submission_unavailable" }, origin);
+      }
+      const paymentClients = await paymentClientResponse.json();
+      const paymentClient = Array.isArray(paymentClients) ? paymentClients[0] : null;
+      if (!paymentClient) return json(401, { error: "invalid_link" }, origin);
+      if (paymentClient.status !== "AWAITING_PAYMENT" || paymentClient.access === true) {
+        return json(403, { error: "payment_not_available" }, origin);
+      }
+
+      const paymentSettingsResponse = await fetch(
+        projectUrl + "/rest/v1/ae_settings?select=payments_enabled&id=eq.1&limit=1",
+        {
+          method: "GET",
+          headers: { apikey: secretKey, Accept: "application/json" },
+          cache: "no-store",
+        },
+      );
+      if (!paymentSettingsResponse.ok) {
+        const diagnostic = await paymentSettingsResponse.text();
+        console.error("Payment settings validation failed:", paymentSettingsResponse.status, diagnostic.slice(0, 300));
+        return json(503, { error: "payment_submission_unavailable" }, origin);
+      }
+      const paymentSettingsRows = await paymentSettingsResponse.json();
+      const paymentSettings = Array.isArray(paymentSettingsRows) ? paymentSettingsRows[0] : null;
+      if (!paymentSettings || paymentSettings.payments_enabled !== true) {
         return json(403, { error: "payments_disabled" }, origin);
       }
+
       const updateQuery = new URLSearchParams({
-        id: "eq." + clientId,
+        id: "eq." + id,
         status: "eq.AWAITING_PAYMENT",
+        access_token_hash: "eq." + tokenHash,
         select: "id",
       });
       const updateResponse = await fetch(
@@ -214,9 +266,8 @@ Deno.serve(async (req: Request) => {
         {
           method: "PATCH",
           headers: {
-            apikey: serviceKey,
+            apikey: secretKey,
             "Content-Type": "application/json",
-            Accept: "application/json",
             Prefer: "return=representation",
           },
           body: JSON.stringify({
@@ -228,33 +279,76 @@ Deno.serve(async (req: Request) => {
         },
       );
       if (!updateResponse.ok) {
-        const detail = await updateResponse.text();
-        console.error("Payment claim update failed:", updateResponse.status, detail.slice(0, 300));
+        const diagnostic = await updateResponse.text();
+        console.error("Payment claim update failed:", updateResponse.status, diagnostic.slice(0, 300));
         return json(503, { error: "payment_submission_unavailable" }, origin);
       }
-      const updated = await updateResponse.json();
-      if (!Array.isArray(updated) || updated.length !== 1) {
-        return json(409, { error: "payment_not_available" }, origin);
+      const updatedRows = await updateResponse.json();
+      if (!Array.isArray(updatedRows) || updatedRows.length !== 1) {
+        return json(401, { error: "invalid_link" }, origin);
       }
       return json(200, { submitted: true }, origin);
     }
+
+    const query = new URLSearchParams({
+      select: "id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,payment_method,payment_ref,payment_claimed_at",
+      id: "eq." + id,
+      access_token_hash: "eq." + tokenHash,
+      limit: "1",
+    });
+    const response = await fetch(
+      projectUrl + "/rest/v1/ae_clients?" + query.toString(),
+      {
+        method: "GET",
+        headers: {
+          // New Supabase secret keys belong in apikey only, never Authorization.
+          apikey: secretKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      },
+    );
+
+    if (!response.ok) {
+      const diagnostic = await response.text();
+      console.error("Client lookup failed:", response.status, diagnostic.slice(0, 300));
+      return json(503, { error: "dashboard_unavailable" }, origin);
+    }
+
+    const rows = await response.json();
+    const client = Array.isArray(rows) ? rows[0] : null;
+    if (!client) return json(401, { error: "invalid_link" }, origin);
 
     const settingsQuery = new URLSearchParams({
       select: "payments_enabled,upi_id,upi_name,qr_image_url,usdt_address,usdt_network,price_starter,updated_at",
       id: "eq.1",
       limit: "1",
     });
-    const settings = await getRows<Record<string, unknown>>(
+    const settingsResponse = await fetch(
       projectUrl + "/rest/v1/ae_settings?" + settingsQuery.toString(),
-      serviceKey,
+      {
+        method: "GET",
+        headers: {
+          apikey: secretKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      },
     );
-    if (!settings[0]) return json(503, { error: "dashboard_unavailable" }, origin);
-    return json(200, { client, settings: settings[0] }, origin);
+
+    if (!settingsResponse.ok) {
+      const diagnostic = await settingsResponse.text();
+      console.error("Payment settings lookup failed:", settingsResponse.status, diagnostic.slice(0, 300));
+      return json(503, { error: "dashboard_unavailable" }, origin);
+    }
+
+    const settingsRows = await settingsResponse.json();
+    const settings = Array.isArray(settingsRows) ? settingsRows[0] : null;
+    if (!settings) return json(503, { error: "dashboard_unavailable" }, origin);
+
+    return json(200, { client, settings });
   } catch (error) {
     console.error("Client dashboard error:", error);
-    const message = error instanceof Error ? error.message : "";
-    return json(500, { error: message === "server_configuration_error"
-      ? "server_configuration_error"
-      : "dashboard_unavailable" }, origin);
+    return json(500, { error: "dashboard_unavailable" }, origin);
   }
 });
