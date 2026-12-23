@@ -231,7 +231,7 @@ jobs:
           grep -q 'enable row level security' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
           grep -q 'ae_paper_accounts_read_owner_or_admin' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
           grep -q 'ae_paper_accounts_insert_active_owner' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
-          grep -q 'No real orders are placed' investor-demo.html
+          node -e "if (!require('fs').readFileSync('investor-demo.html','utf8').includes('No real orders are placed')) throw new Error('No-real-orders notice missing')"
 
   paper-engine-tests:
     runs-on: ubuntu-latest
