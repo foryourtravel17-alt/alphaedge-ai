@@ -176,4 +176,10 @@ jobs:
           grep -q 'tf:state.tf' investor-demo.js
           grep -q 'x.tf===state.tf' investor-demo.js
           grep -q 'TIMEFRAME' investor-demo.html
+          grep -q 'ae_paper_accounts' investor-demo.js
+          grep -q 'CLOUD SYNCED' investor-demo.js
+          test -f supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'enable row level security' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'ae_paper_accounts_read_owner_or_admin' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'ae_paper_accounts_insert_active_owner' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
           grep -q 'No real orders' investor-demo.html
