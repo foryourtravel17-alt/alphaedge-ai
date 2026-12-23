@@ -288,3 +288,14 @@ This is a technical handover of the current implementation, not a claim that the
 - **Worker release blocker:** the deployed worker's current source has no maximum-age rejection for the latest completed provider candle. It can therefore bootstrap a first account from old but syntactically valid bars. Its completed-candle filter also adds an extra one-hour delay (`bar.time + 3600 <= now - 3600`). Its server-side sizing does not cap aggregate notional by remaining virtual equity, unlike the browser engine safety changes in PR #6. Do not re-enable the cron until these worker-specific issues are fixed and tested.
 - Data feeds remain Yahoo Finance for index symbols and Binance public klines for crypto. They are delayed/unverified provider data; provider terms, availability, session gaps, rate limits and costs have not been independently approved as a reliable scheduled strategy input. The worker currently uses 1h only.
 - No production market data or paper-account state was modified during this re-audit. No roles, auth identities, or RLS policies were changed. No broker integration, live orders, real funds, deposits, custody, payouts, payments or performance claims are enabled.
+
+
+## 20. Browser/server sizing parity and worker idempotency — 24 December 2026
+
+- Updated the browser paper terminal to size new positions from realized virtual equity only, matching the conservative server-worker policy. Unrealized P&L remains a display metric and cannot increase new position size.
+- Browser sizing now applies adverse entry slippage before computing fee/slippage-inclusive per-unit risk, matching the worker's entry-fill order. Both paths enforce the 0.5% risk budget and remaining cash-notional ceiling across open positions.
+- Worker OPEN/CLOSE ledger keys now use stable user + symbol + timeframe + candle-close + event-type identity rather than random position IDs for event identity. This makes retries on the same candle deterministic; the SQL commit remains transactional with the account snapshot and uses the unique (user_id,event_key) constraint.
+- Worker candle ingestion now collapses duplicate timestamps before processing. The existing completed-candle maximum-age guard remains in place.
+- Added Node-native coverage for realized-only sizing equity and deterministic event-key identity; CI static guardrails now assert the worker event identity, candle deduplication, freshness and sizing contract.
+- Changes are on feature/paper-engine-safety-v2, continuing draft PR #6. Latest CI run is being checked; do not merge or deploy production until all checks pass and the data-provider blocker is resolved.
+- Index data still uses an unofficial Yahoo Finance endpoint. Provider terms, service-level reliability, rate limits and cost are not verified. Hourly scheduling stays inactive; no cron, Edge Function or production data changes were made in this step.
