@@ -51,9 +51,9 @@ Deno.serve(async(req:Request)=>{
  if(req.headers.get("authorization")!=="Bearer "+WORKER_SECRET)return reply(401,{error:"unauthorized"});
  let token:string|null=null;
  try{
-  token=await db("rpc/ae_paper_worker_claim",{method:"POST",body:JSON.stringify({p_lease_seconds:90})});
+  token=await db("rpc/ae_paper_worker_claim",{method:"POST",body:JSON.stringify({p_lease_seconds:300})});
   if(!token)return reply(409,{status:"already_running"});
-  const accounts=await db("ae_paper_accounts?select=user_id,client_id,state,updated_at&limit=100");
+  const accounts=await db("ae_paper_accounts?select=user_id,client_id,state,updated_at&order=updated_at.asc&limit=25");
   const marketBars:Record<string,Bar[]>={};
   for(const symbol of SYMBOLS){try{marketBars[symbol]=await getBars(symbol);}catch(e){console.error("paper_market_feed_unavailable",symbol,String(e));}}
   let processed=0,skipped=0,errors=0;
