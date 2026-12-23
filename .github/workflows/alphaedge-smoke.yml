@@ -242,6 +242,16 @@ jobs:
           grep -q 'TIMEFRAME' investor-demo.html
           grep -q 'ae_paper_accounts' investor-demo.js
           grep -q 'CLOUD SYNCED' investor-demo.js
+          grep -q 'function resetAndReplay' investor-demo.js
+          grep -q 'function runReplayLab' investor-demo.js
+          grep -q 'Deterministic replay lab' investor-demo.html
+          grep -q 'backupAccountBtn' investor-demo.html
+          grep -q 'function simulateReplay' paper-engine.js
+          grep -q 'synthetic fixture replay is deterministic' tests/paper-engine.test.js
+          grep -q 'simulateReplay(bars)' investor-preview.js
+          grep -q 'product-development overview' investor-preview.html
+          grep -q 'No approval, empanelment or partnership is claimed here' investor-preview.html
+          grep -q 'investor-preview' vercel.json
 
   paper-engine-tests:
     runs-on: ubuntu-latest
