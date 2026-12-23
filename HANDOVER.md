@@ -254,3 +254,13 @@ This is a technical handover of the current implementation, not a claim that the
 - The current bars sources (Yahoo Finance for indices, Binance public API for crypto) are marked delayed and are not an exchange execution feed. Never describe them as live or suitable for real-money trading.
 - The browser timer is a foreground/demo refresh mechanism only; it is not 24/7.
 - No live trading, broker connectivity, funds, payment collection, custody, payout or investment-return claims are enabled.
+
+
+## 17. Dedicated investor-only demo access — 24 December 2026
+
+- Added the isolated `investor` role to `ae_profiles`; investor rows must have `client_id IS NULL`. The role is distinct from paid client access and does not grant admin privileges.
+- Supabase production migration `add_investor_paper_demo_access` applied. The account `eyetheorybulls@gmail.com` is provisioned as `role = investor`, `client_id = NULL`.
+- Paper-account insert/update RLS permits an investor to create/update only their own row with `client_id IS NULL`; existing active-client and admin policies remain scoped as before.
+- Investor terminal login now accepts `admin`, `client`, and `investor` profiles. Investor users have no `ae_clients` mapping and do not receive access to the client portal or admin controls.
+- Login page now offers password-reset email and recovery form. Reset redirect uses `/investor-demo.html`; Supabase Auth redirect allow-list must include the deployed origin for the email link to work.
+- Feature branch implementation and preview still require CI verification and browser sign-in acceptance. No PR merge or production deployment has been performed.
