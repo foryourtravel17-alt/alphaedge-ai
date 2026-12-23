@@ -59,8 +59,8 @@ function showTerminal(){ $('loginView').classList.add('hidden');$('terminalView'
 async function validateAccess(user){
  const {data:profile,error:pErr}=await supabase.from('ae_profiles').select('role,client_id').eq('user_id',user.id).maybeSingle();
  if(pErr)throw new Error('Could not verify AlphaEdge account access. Please retry.');
- if(!profile||!['admin','client'].includes(profile.role))throw new Error('This account is not approved for the AlphaEdge investor demo.');
- if(profile.role==='admin')return {profile,client:null};
+ if(!profile||!['admin','client','investor'].includes(profile.role))throw new Error('This account is not approved for the AlphaEdge investor demo.');
+ if(profile.role==='admin'||profile.role==='investor')return {profile,client:null};
  if(!profile.client_id)throw new Error('Your investor profile is not linked to an AlphaEdge client account. Contact the administrator.');
  const {data:client,error:cErr}=await supabase.from('ae_clients').select('id,name,status,access,capital').eq('id',profile.client_id).maybeSingle();
  if(cErr||!client)throw new Error('Your demo account could not be found. Contact the administrator.');
@@ -82,6 +82,20 @@ async function login(event){
  try{const {data,error}=await supabase.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await enter(data.user);}
  catch(e){await supabase.auth.signOut();showLogin(e.message||'Sign in failed. Check your credentials and try again.');}
  finally{$('loginBtn').disabled=false;}
+}
+async function requestPasswordReset(){
+ const email=$('email').value.trim();
+ if(!email){$('loginError').textContent='Enter your email address first.';return;}
+ $('loginError').textContent='Sending secure password-reset email…';
+ const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/investor-demo.html'});
+ $('loginError').textContent=error?('Could not send reset email: '+error.message):'Password-reset link sent. Check your inbox and spam folder.';
+}
+async function saveRecoveredPassword(){
+ const password=$('newPassword').value;
+ if(!password||password.length<8){$('recoveryError').textContent='Use at least 8 characters.';return;}
+ const {error}=await supabase.auth.updateUser({password});
+ if(error){$('recoveryError').textContent=error.message;return;}
+ $('recoveryPanel').classList.add('hidden');$('recoveryError').textContent='Password updated. Sign in with your new password.';await supabase.auth.signOut();showLogin('Password updated. Sign in with your new password.');
 }
 async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.persistQueue=Promise.resolve();showLogin();}
 function ema(values,period){return window.AlphaEdgePaperEngine.ema(values,period);}
@@ -188,6 +202,8 @@ function renderEngine(){
 function renderAll(){if(!state.data)return;renderMetrics();renderSignals();renderPositions();renderHistory();renderEngine();renderChart();}
 function bind(){
  $('loginForm').addEventListener('submit',login);$('logoutBtn').addEventListener('click',logout);
+ $('resetPasswordBtn').addEventListener('click',requestPasswordReset);
+ $('saveNewPasswordBtn').addEventListener('click',saveRecoveredPassword);
  $('refreshBtn').addEventListener('click',refreshAll);
  $('autoToggle').addEventListener('click',()=>{state.auto=!state.auto;renderEngine();saveData();});
  $('marketSelect').addEventListener('change',e=>{state.symbol=e.target.value;renderChart();});
@@ -197,7 +213,7 @@ function bind(){
 async function boot(){
  bind();const {data,error}=await supabase.auth.getSession();if(error){showLogin('Authentication service is temporarily unavailable.');return;}
  if(data.session?.user){try{await enter(data.session.user);}catch(e){await supabase.auth.signOut();showLogin(e.message);}}
- supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){state.user=null;state.data=null;showLogin();}});
+ supabase.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){$('recoveryPanel').classList.remove('hidden');$('loginError').textContent='';}if(event==='SIGNED_OUT'){state.user=null;state.data=null;showLogin();}});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
