@@ -153,6 +153,23 @@ jobs:
           test "$code" = "200"
           node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/alphaedge-bars.json','utf8')); if(x.symbol!=='NIFTY'||x.tf!=='1d'||!Array.isArray(x.bars)||!['live','fallback'].includes(x.source)||x.delayed!==true||!x.bars.length) throw new Error('Bars API response shape invalid')"
 
+      - name: Check staged server-side paper worker guardrails
+        run: |
+          test -f supabase/functions/paper-worker/index.ts
+          test -f supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          grep -q 'WORKER_SECRET' supabase/functions/paper-worker/index.ts
+          grep -q 'SUPABASE_SERVICE_ROLE_KEY' supabase/functions/paper-worker/index.ts
+          grep -q 'mode:"paper_only"' supabase/functions/paper-worker/index.ts
+          grep -q 'ae_paper_worker_claim' supabase/functions/paper-worker/index.ts
+          grep -q 'ae_paper_worker_commit' supabase/functions/paper-worker/index.ts
+          grep -q 'unique(user_id,event_key)' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          grep -q 'locked_until' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          grep -q 'grant execute on function public.ae_paper_worker_commit' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          if grep -Ein 'SUPABASE_SERVICE_ROLE_KEY|WORKER_SECRET|service_role' investor-demo.js investor-demo.html app.js admin.html; then
+            echo "Server worker secrets must never be referenced by browser files."
+            exit 1
+          fi
+
       - name: Check patch whitespace
         run: git diff --check
 
