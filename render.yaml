@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: alphaedge-ai-preview
+    runtime: static
+    branch: feature/paper-engine-safety-v2
+    autoDeployTrigger: checksPass
+    buildCommand: node scripts/build-render-static.js
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /a-x7k2
+        destination: /admin.html
+      - type: rewrite
+        source: /terms
+        destination: /terms.html
+      - type: rewrite
+        source: /d
+        destination: /index.html
+      - type: rewrite
+        source: /investor-demo
+        destination: /investor-demo.html
+      - type: rewrite
+        source: /investor-preview
+        destination: /investor-preview.html
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: "no-store, max-age=0, must-revalidate"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
