@@ -105,7 +105,7 @@ function closePaper(position,exit,reason,barTime){
  const fill=window.AlphaEdgePaperEngine.adverseFill(exit,position.side,'EXIT',SLIPPAGE);
  const net=window.AlphaEdgePaperEngine.netPnl(position.side,position.entry,fill,position.qty,FEE);
  state.data.realized+=net;
- state.data.history.unshift({id:position.id,symbol:position.symbol,side:position.side,entry:position.entry,exit,net,reason,openedAt:position.openedAt,closedAt:Date.now(),barTime});
+ state.data.history.unshift({id:position.id,symbol:position.symbol,side:position.side,entry:position.entry,exit:fill,net,reason,openedAt:position.openedAt,closedAt:Date.now(),barTime});
  state.data.history=state.data.history.slice(0,100);
  state.data.positions=state.data.positions.filter(p=>p.id!==position.id);
 }
