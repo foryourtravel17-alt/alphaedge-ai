@@ -39,7 +39,8 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string)
   }
   if(s.auto!==false&&a.side!=="HOLD"&&s.positions.length<MAX_OPEN&&!s.positions.some((p:any)=>p.symbol===symbol&&p.tf===TF)){
    // Conservative virtual equity excludes unrealized gains; open positions consume cash notional.
-   const equity=Math.max(0,Number(s.startingCapital||1000000)+Number(s.realized||0));
+   const startingCapital=s.startingCapital,realized=s.realized??0;
+   const equity=Number.isFinite(startingCapital)&&Number.isFinite(realized)&&startingCapital>0?Math.max(0,startingCapital+realized):0;
    const currentExposure=s.positions.reduce((sum,p)=>sum+Math.max(0,Number(p.qty)||0)*Math.max(0,Number(p.entry)||0),0);
    const distance=Math.max(a.atr*1.5,a.price*.002),entry=fill(a.price,a.side,true);
    const perUnitRisk=distance+entry*(2*FEE+2*SLIPPAGE);
