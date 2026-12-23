@@ -84,18 +84,11 @@ async function login(event){
  finally{$('loginBtn').disabled=false;}
 }
 async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.persistQueue=Promise.resolve();showLogin();}
-function ema(values,period){const k=2/(period+1),out=[];let prev=null;for(let i=0;i<values.length;i++){prev=prev===null?values[i]:values[i]*k+prev*(1-k);out.push(prev);}return out;}
-function rsi(values,period=14){if(values.length<=period)return 50;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(!loss)return 100;const rs=(gain/period)/(loss/period);return 100-100/(1+rs);}
-function atr(bars,period=14){const tr=[];for(let i=1;i<bars.length;i++){const b=bars[i],p=bars[i-1];tr.push(Math.max(b.high-b.low,Math.abs(b.high-p.close),Math.abs(b.low-p.close)));}const tail=tr.slice(-period);return tail.reduce((a,b)=>a+b,0)/(tail.length||1);}
-function analyse(bars){
- const closes=bars.map(b=>Number(b.close)),fast=ema(closes,9),slow=ema(closes,21),last=bars.length-1,rv=rsi(closes),a=atr(bars);
- const side=fast[last]>slow[last]&&rv>=52?'BUY':fast[last]<slow[last]&&rv<=48?'SELL':'HOLD';
- const strength=Math.min(99,Math.round(50+Math.abs(fast[last]-slow[last])/Math.max(closes[last],.000001)*1000+Math.abs(rv-50)*.6));
- return {side,rsi:rv,emaFast:fast[last],emaSlow:slow[last],atr:a,price:closes[last],bar:bars[last],strength};
-}
+function ema(values,period){return window.AlphaEdgePaperEngine.ema(values,period);}
+function analyse(bars){return window.AlphaEdgePaperEngine.analyse(bars);}
 async function fetchBars(symbol,tf){
  let apiErr;
- try{const r=await fetch('/api/bars?symbol='+encodeURIComponent(symbol)+'&tf='+encodeURIComponent(tf),{cache:'no-store'});if(!r.ok)throw Error('Bars API '+r.status);const j=await r.json();if(!Array.isArray(j.bars)||j.bars.length<25)throw Error('Insufficient bars');return {bars:j.bars,source:j.source||'live'};}catch(e){apiErr=e;}
+ try{const r=await fetch('/api/bars?symbol='+encodeURIComponent(symbol)+'&tf='+encodeURIComponent(tf),{cache:'no-store'});if(!r.ok)throw Error('Bars API '+r.status);const j=await r.json();if(!Array.isArray(j.bars)||j.bars.length<25)throw Error('Insufficient bars');if(j.delayed!==true||!['live','fallback'].includes(j.source))throw Error('Bars API did not identify delayed source metadata');return {bars:j.bars,source:j.source==='fallback'?'fallback':'provider'};}catch(e){apiErr=e;}
  const r=await fetch('/data/bars/'+symbol.toLowerCase()+'.json',{cache:'no-store'});if(!r.ok)throw Error((apiErr?.message||'Bars API unavailable')+'; fallback unavailable');const j=await r.json(),bars=j?.timeframes?.[tf];if(!Array.isArray(bars)||bars.length<25)throw Error('No valid fallback bars');return {bars,source:'fallback'};
 }
 function openPaper(symbol,analysis){
@@ -136,17 +129,17 @@ async function refreshAll(){
  if(state.busy||!state.user)return;state.busy=true;$('refreshBtn').disabled=true;
  try{
   const results=await Promise.all(markets.map(async m=>{try{const result=await fetchBars(m.symbol,state.tf);return {market:m,...result};}catch(e){return {market:m,error:e.message};}}));
-  let live=0,fallback=0,failed=0;
+  let provider=0,fallback=0,failed=0;
   for(const result of results){
    if(result.error){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:result.error};continue;}
-   if(result.source==='fallback')fallback++;else live++;
+   if(result.source==='fallback')fallback++;else provider++;
    const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
    const completed=valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000));
    if(completed.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient completed candles'};continue;}
-   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);state.signals[result.market.symbol]={...analysis,source:result.source};processMarket(result.market.symbol,completed,analysis);
+   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);state.signals[result.market.symbol]={...analysis,source:result.source==='fallback'?'FALLBACK':'PROVIDER'};processMarket(result.market.symbol,completed,analysis);
   }
   state.data.updatedAt=Date.now();saveData();
-  setStatus(fallback?'DELAYED · '+fallback+' FALLBACK FEED'+(live?' · '+live+' PROVIDER FEED':''):(failed?'PARTIAL DATA':'DELAYED PROVIDER FEED'));
+  setStatus(fallback?'DELAYED · '+fallback+' FALLBACK FEED'+(provider?' · '+provider+' PROVIDER FEED':'') : (failed?'PARTIAL DATA':'DELAYED PROVIDER FEED'));
   renderAll();
  }catch(e){setStatus('DATA UPDATE FAILED · '+e.message);}
  finally{state.busy=false;$('refreshBtn').disabled=false;}
