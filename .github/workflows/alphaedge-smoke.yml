@@ -164,6 +164,12 @@ jobs:
           grep -q 'ae_paper_worker_commit' supabase/functions/paper-worker/index.ts
           grep -q 'unique(user_id,event_key)' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
           grep -q 'locked_until' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          grep -q 'eventKey(userId,symbol,TF,t,"OPEN")' supabase/functions/paper-worker/index.ts
+          grep -q 'eventKey(userId,p.symbol,p.tf,t,"CLOSE")' supabase/functions/paper-worker/index.ts
+          grep -q 'const byTime=new Map<number,Bar>()' supabase/functions/paper-worker/index.ts
+          grep -q 'MAX_BAR_AGE_SECONDS' supabase/functions/paper-worker/index.ts
+          grep -q 'const startingCapital=s.startingCapital,realized=s.realized??0' supabase/functions/paper-worker/index.ts
+          grep -q 'sizingEquity(state.data.startingCapital,state.data.realized)' investor-demo.js
           grep -q 'grant execute on function public.ae_paper_worker_commit' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
           if grep -Ein 'SUPABASE_SERVICE_ROLE_KEY|WORKER_SECRET|service_role' investor-demo.js investor-demo.html app.js admin.html; then
             echo "Server worker secrets must never be referenced by browser files."
