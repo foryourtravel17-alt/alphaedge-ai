@@ -11,7 +11,9 @@
   const perUnitRisk=stopDistance+entry*(2*feeRate+2*slippageRate);
   if(!Number.isFinite(perUnitRisk)||perUnitRisk<=0)return 0;
   // Cash-only paper sizing: risk budget is a ceiling, never permission to use leverage.
-  const riskQty=(equity*riskFraction)/perUnitRisk;\n  const notionalQty=(equity-currentExposure)/entry;\n  return Math.max(0,Math.min(riskQty,notionalQty));
+  const riskQty=(equity*riskFraction)/perUnitRisk;
+  const notionalQty=(equity-currentExposure)/entry;
+  return Math.max(0,Math.min(riskQty,notionalQty));
  }
  function ema(values,period){
   if(!Array.isArray(values)||!Number.isInteger(period)||period<1||values.length<period||!values.every(finite))throw new Error('Invalid EMA input');
