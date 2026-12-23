@@ -17,9 +17,9 @@ const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,
 const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stamp=t=>new Date(Number(t)*1000).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-function freshData(){return {startingCapital:START,realized:0,positions:[],history:[],lastBar:{},updatedAt:null};}
-function loadData(){try{const raw=localStorage.getItem(state.accountKey);const parsed=raw?JSON.parse(raw):null;return parsed&&Array.isArray(parsed.positions)&&Array.isArray(parsed.history)?{...freshData(),...parsed}:freshData();}catch(_){return freshData();}}
-function saveData(){try{localStorage.setItem(state.accountKey,JSON.stringify(state.data));}catch(_){setStatus('LOCAL STORAGE FULL · HISTORY NOT SAVED');}}
+function freshData(){return {startingCapital:START,realized:0,positions:[],history:[],lastBar:{},auto:true,updatedAt:null};}
+function loadData(){try{const raw=localStorage.getItem(state.accountKey);const parsed=raw?JSON.parse(raw):null;if(!parsed||!Array.isArray(parsed.positions)||!Array.isArray(parsed.history))return freshData();const data={...freshData(),...parsed};if(!data.lastBar||typeof data.lastBar!=='object'||Array.isArray(data.lastBar))data.lastBar={};return data;}catch(_){return freshData();}}
+function saveData(){try{state.data.auto=state.auto;localStorage.setItem(state.accountKey,JSON.stringify(state.data));}catch(_){setStatus('LOCAL STORAGE FULL · HISTORY NOT SAVED');}}
 function setStatus(text){$('dataStatus').textContent=text;}
 function showLogin(error=''){ $('loginView').classList.remove('hidden');$('terminalView').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginError').textContent=error; }
 function showTerminal(){ $('loginView').classList.add('hidden');$('terminalView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden'); }
@@ -38,7 +38,7 @@ async function enter(user){
  const access=await validateAccess(user);
  state.user=user;state.profile=access.profile;state.client=access.client;
  state.accountKey='alphaedge-paper-v1:'+user.id;
- state.data=loadData();state.auto=true;
+ state.data=loadData();state.auto=state.data.auto!==false;
  $('welcomeText').textContent=(access.client?.name||user.email||'AlphaEdge administrator')+' · authenticated paper account';
  showTerminal();renderAll();await refreshAll();
  if(state.timer)clearInterval(state.timer);
@@ -72,8 +72,8 @@ function openPaper(symbol,analysis){
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
  const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK,qty=Math.max(0,riskCash/stopDistance);
  if(!Number.isFinite(qty)||qty<=0)return;
- const position={id:crypto.randomUUID(),symbol,side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:Number(analysis.bar.time),entryFee:entry*qty*FEE,riskCash};
- state.data.positions.push(position);state.data.lastBar[symbol]=Number(analysis.bar.time);saveData();
+ const position={id:crypto.randomUUID(),symbol,tf:state.tf,side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:Number(analysis.bar.time),entryFee:entry*qty*FEE,riskCash};
+ state.data.positions.push(position);state.data.lastBar[symbol+':'+state.tf]=Number(analysis.bar.time);saveData();
 }
 function closePaper(position,exit,reason,barTime){
  const gross=(position.side==='BUY'?exit-position.entry:position.entry-exit)*position.qty;
@@ -85,7 +85,7 @@ function closePaper(position,exit,reason,barTime){
 }
 function processMarket(symbol,bars,analysis){
  const bar=analysis.bar,barTime=Number(bar.time);
- for(const p of [...state.data.positions].filter(x=>x.symbol===symbol)){
+ for(const p of [...state.data.positions].filter(x=>x.symbol===symbol&&(!x.tf||x.tf===state.tf))){
   p.mark=analysis.price;
   if(barTime<=p.openedBar)continue;
   let exit=null,reason='';
@@ -93,10 +93,10 @@ function processMarket(symbol,bars,analysis){
   else{if(Number(bar.high)>=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.low)<=p.target){exit=p.target;reason='TARGET';}}
   if(exit!==null)closePaper(p,exit,reason,barTime);
  }
- const lastProcessed=Number(state.data.lastBar[symbol]||0);
+ const barKey=symbol+':'+state.tf,lastProcessed=Number(state.data.lastBar[barKey]||0);
  if(barTime>lastProcessed){
   if(state.auto&&analysis.side!=='HOLD')openPaper(symbol,analysis);
-  state.data.lastBar[symbol]=barTime;
+  state.data.lastBar[barKey]=barTime;
  }
 }
 async function refreshAll(){
@@ -107,7 +107,7 @@ async function refreshAll(){
   for(const result of results){
    if(result.error){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:result.error};continue;}
    if(result.source==='fallback')fallback++;else live++;
-   const valid=result.bars.filter(b=>['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k])))).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
+   const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
    if(valid.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient valid bars'};continue;}
    state.bars[result.market.symbol]=valid;const analysis=analyse(valid);state.signals[result.market.symbol]={...analysis,source:result.source};processMarket(result.market.symbol,valid,analysis);
   }
