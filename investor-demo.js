@@ -11,7 +11,7 @@ const markets=[
  {symbol:'BTCUSDT',name:'BTC / USDT',venue:'CRYPTO'},
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
-const START=1000000,RISK=.005,FEE=.0005,MAX_OPEN=3;
+const START=1000000,RISK=.005,FEE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
 const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
@@ -100,7 +100,7 @@ async function fetchBars(symbol,tf){
 }
 function openPaper(symbol,analysis){
  if(state.data.positions.length>=MAX_OPEN)return;
- const existing=state.data.positions.some(p=>p.symbol===symbol);if(existing)return;
+ const existing=state.data.positions.some(p=>p.symbol===symbol&&p.tf===state.tf);if(existing)return;
  const entry=analysis.price,stopDistance=Math.max(analysis.atr*1.5,entry*.002);
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
  const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK,qty=Math.max(0,riskCash/stopDistance);
@@ -141,8 +141,9 @@ async function refreshAll(){
    if(result.error){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:result.error};continue;}
    if(result.source==='fallback')fallback++;else live++;
    const valid=result.bars.filter(b=>{const v=['time','open','high','low','close','volume'].every(k=>Number.isFinite(Number(b[k]))),o=Number(b.open),h=Number(b.high),l=Number(b.low),c=Number(b.close),t=Number(b.time);return v&&t>0&&o>0&&h>=Math.max(o,c,l)&&l<=Math.min(o,c,h)&&l>0;}).map(b=>({...b,time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume)}));
-   if(valid.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient valid bars'};continue;}
-   state.bars[result.market.symbol]=valid;const analysis=analyse(valid);state.signals[result.market.symbol]={...analysis,source:result.source};processMarket(result.market.symbol,valid,analysis);
+   const completed=valid.filter(b=>b.time+TF_SECONDS[state.tf]<=Math.floor(Date.now()/1000));
+   if(completed.length<25){failed++;state.signals[result.market.symbol]={side:'UNAVAILABLE',detail:'Insufficient completed candles'};continue;}
+   state.bars[result.market.symbol]=completed;const analysis=analyse(completed);state.signals[result.market.symbol]={...analysis,source:result.source};processMarket(result.market.symbol,completed,analysis);
   }
   state.data.updatedAt=Date.now();saveData();
   setStatus(fallback?'DELAYED · '+fallback+' FALLBACK FEED'+(live?' · '+live+' PROVIDER FEED':''):(failed?'PARTIAL DATA':'DELAYED PROVIDER FEED'));
