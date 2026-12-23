@@ -112,3 +112,14 @@ test('synthetic replay rejects insufficient and malformed candle histories',()=>
  assert.throws(()=>engine.simulateReplay(Array(24).fill({time:1,open:1,high:2,low:1,close:1.5,volume:1})));
  assert.throws(()=>engine.simulateReplay(null));
 });
+
+test('staged server worker is fail-closed and restricted to the designated owner account',()=>{
+ const fs=require('node:fs');
+ const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
+ assert.match(worker,/const MARKET_DATA_APPROVED=false/);
+ assert.match(worker,/if\(!MARKET_DATA_APPROVED\)return reply\(503/);
+ assert.match(worker,/async function isDesignatedOwner\(userId:string\)/);
+ assert.match(worker,/user\.email\.trim\(\)\.toLowerCase\(\)==="foryourtravel17@gmail\.com"/);
+ assert.match(worker,/profile\.role!=="admin"\|\|profile\.client_id!==null\|\|a\.client_id!==null/);
+ assert.doesNotMatch(worker,/\["admin","client","investor"\]\.includes\(profile\.role\)/);
+});
