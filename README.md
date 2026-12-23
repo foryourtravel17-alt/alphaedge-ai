@@ -74,3 +74,6 @@ See [`HANDOVER.md`](./HANDOVER.md) for the architecture, current production stat
 - Demo capital starts at ₹10,00,000. Trades and simulated balances sync to the RLS-protected `ae_paper_accounts` table per authenticated user, with a browser-local recovery cache. This is a mutable paper-simulation snapshot, not an independently verified or broker-grade audit ledger.
 - Supported instruments are NIFTY 50, BANK NIFTY, BTC/USDT and ETH/USDT, using the existing delayed OHLCV endpoint and committed illustrative fallback data. Every display is labelled as delayed/illustrative. No broker connection, live order routing, deposits, custody or payments are enabled.
 - The paper engine is a product demonstration, not a verified strategy, performance record, investment recommendation or guarantee of returns.
+
+
+- Investor-only demo access is provisioned with `ae_profiles.role = 'investor'` and `client_id IS NULL`; this is separate from client subscription access and does not grant admin privileges. See HANDOVER.md §17.
