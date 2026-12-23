@@ -54,10 +54,22 @@ Deno.serve(async(req:Request)=>{
   token=await db("rpc/ae_paper_worker_claim",{method:"POST",body:JSON.stringify({p_lease_seconds:90})});
   if(!token)return reply(409,{status:"already_running"});
   const accounts=await db("ae_paper_accounts?select=user_id,client_id,state,updated_at&limit=100");
+  const marketBars:Record<string,Bar[]>={};
+  for(const symbol of SYMBOLS){try{marketBars[symbol]=await getBars(symbol);}catch(e){console.error("paper_market_feed_unavailable",symbol,String(e));}}
   let processed=0,skipped=0,errors=0;
   for(const a of accounts as any[]){
-   try{if(!a.state||a.state.auto===false){skipped++;continue;}const next=structuredClone(a.state),events:EventRow[]=[];
-    for(const symbol of SYMBOLS)process(next,symbol,await getBars(symbol),events);
+   try{
+    if(!a.state||a.state.auto===false){skipped++;continue;}
+    const profiles=await db("ae_profiles?select=role,client_id&user_id=eq."+encodeURIComponent(a.user_id)+"&limit=1");
+    const profile=Array.isArray(profiles)?profiles[0]:null;
+    if(!profile||!["admin","client","investor"].includes(profile.role)||((profile.role==="client")&&(!profile.client_id||profile.client_id!==a.client_id))){skipped++;continue;}
+    if(profile.role==="client"){
+      const clients=await db("ae_clients?select=status,access&id=eq."+encodeURIComponent(profile.client_id)+"&limit=1");
+      const client=Array.isArray(clients)?clients[0]:null;
+      if(!client||client.status!=="ACTIVE"||client.access!==true){skipped++;continue;}
+    }
+    const next=structuredClone(a.state),events:EventRow[]=[];
+    for(const symbol of SYMBOLS){if(marketBars[symbol])process(next,symbol,marketBars[symbol],events);}
     next.updatedAt=Date.now();
     const ok=await db("rpc/ae_paper_worker_commit",{method:"POST",body:JSON.stringify({p_lock_token:token,p_user_id:a.user_id,p_expected_updated_at:a.updated_at,p_state:next,p_events:events})});
     if(ok===true)processed++;else skipped++;
