@@ -37,6 +37,7 @@
     <form id="loginForm">
       <div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" required></div>
       <div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" placeholder="Your Supabase Auth password" autocomplete="current-password" required></div>
+      <div class="cf-turnstile" data-sitekey="0x4AAAAAAG-jk-XtTMqhyCCS" data-callback="alphaEdgeAdminCaptchaSuccess" data-expired-callback="alphaEdgeAdminCaptchaExpired"></div>
       <button class="primary-btn" id="loginBtn" type="submit">SIGN IN</button>
       <p id="loginError" class="negative small" role="alert"></p>
     </form>
@@ -118,11 +119,17 @@
           <div class="form-actions">
             <button class="primary-btn" id="saveBtn" type="submit">SAVE TO DATABASE</button>
             <button class="secondary-btn" id="newBtn" type="button">NEW CLIENT</button>
-            <button class="secondary-btn" id="copyBtn" type="button">GENERATE / COPY LINK</button>
           </div>
+          <div class="divider"></div>
+          <div class="eyebrow">CLIENT / INVESTOR LOGIN</div>
+          <p class="helper">Create a separate email-and-password account for the selected client. No private access URL is generated.</p>
+          <div class="field"><label for="clientLoginEmail">Login email</label><input id="clientLoginEmail" type="email" autocomplete="off" maxlength="254" placeholder="client@example.com"></div>
+          <div class="field"><label for="clientLoginPassword">Temporary password</label><input id="clientLoginPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="At least 10 characters"></div>
+          <button class="secondary-btn" id="createLoginBtn" type="button" disabled>CREATE CLIENT LOGIN</button>
+          <p id="loginAccountMessage" class="helper" aria-live="polite"></p>
         </form>
         <div class="divider"></div>
-        <div class="notice"><strong>Secure link:</strong> Client access tokens are stored as SHA-256 hashes. Use Generate / Copy Link to issue or rotate a client's private link. Keep the copied link private.</div>
+        <div class="notice"><strong>Login access:</strong> Each client/investor signs in at <code>/d</code> using their own email and password. Access is linked to their client record and can be paused from this admin panel.</div>
         <p id="formMessage" class="helper" aria-live="polite"></p>
       </section>
 
@@ -141,6 +148,7 @@
 <footer class="footer" style="text-align:center;padding:16px"><a href="/terms">Terms &amp; Conditions</a></footer>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
 <script>
 (() => {
 'use strict';
@@ -173,8 +181,8 @@ function setMessage(message, success = false) {
 }
 function setBusy(value) {
   busy = value;
-  ['saveBtn','newBtn','copyBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
-    if ($(id)) $(id).disabled = value;
+  ['saveBtn','newBtn','createLoginBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
+    if ($(id)) $(id).disabled = value || (id === 'createLoginBtn' && !selectedId);
   });
 }
 
@@ -183,28 +191,9 @@ function randomHex(bytes = 32) {
   crypto.getRandomValues(data);
   return Array.from(data, b => b.toString(16).padStart(2, '0')).join('');
 }
-async function sha256Hex(value) {
-  const data = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-}
 function newClientId() {
   return 'CL-' + randomHex(5).toUpperCase();
 }
-function copyText(value) {
-  if (navigator.clipboard && window.isSecureContext) {
-    return navigator.clipboard.writeText(value).then(() => true).catch(() => {
-      window.prompt('Copy this private client link:', value);
-      return false;
-    });
-  }
-  window.prompt('Copy this private client link:', value);
-  return Promise.resolve(false);
-}
-function clientLink(id, token) {
-  return location.origin + '/d?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token);
-}
-
 async function verifyAdmin() {
   const { data: userData, error: userError } = await sb.auth.getUser();
   if (userError || !userData.user) throw new Error('Please sign in again.');
@@ -459,6 +448,10 @@ function selectClient(id) {
   $('clientAccess').checked = !!client.access;
   $('clientPaymentRef').value = client.payment_ref || '';
   $('clientCurve').value = Array.isArray(client.curve) ? client.curve.join(', ') : '';
+  $('createLoginBtn').disabled = false;
+  $('loginAccountMessage').textContent = '';
+  $('clientLoginEmail').value = '';
+  $('clientLoginPassword').value = '';
   setMessage('Editing a saved database record.');
   renderRows();
 }
@@ -479,7 +472,11 @@ function resetForm() {
   $('clientAccess').checked = false;
   $('clientPaymentRef').value = '';
   $('clientCurve').value = '';
-  setMessage('New record. Save it to create this client in the database.');
+  $('clientLoginEmail').value = '';
+  $('clientLoginPassword').value = '';
+  $('createLoginBtn').disabled = true;
+  $('loginAccountMessage').textContent = '';
+  setMessage('New record. Save it first, then create a separate client login.');
   renderRows();
 }
 
@@ -535,28 +532,23 @@ async function saveClient(event) {
       let id = $('clientId').value.trim();
       if (!/^CL-[A-Z0-9-]{3,40}$/i.test(id)) throw new Error('Invalid client ID.');
 
-      // Retry with a fresh ID if this form ID already exists (for example,
-      // after an earlier insert committed but its browser response was interrupted).
+      // Create only the client record here. A separate Supabase Auth login is
+      // created explicitly after the record has been saved.
       let data = null;
-      let token = '';
       let lastError = null;
       for (let attempt = 0; attempt < 4; attempt += 1) {
         if (attempt > 0) {
           id = newClientId();
           $('clientId').value = id;
         }
-        token = randomHex(32);
-        const tokenHash = await sha256Hex(token);
         const suffix = id.slice(-8);
         const payload = {
           id,
           ...values,
           ticket: 'AE-TK-' + suffix,
-          joined: new Date().toISOString().slice(0, 10),
-          access_token_hash: tokenHash
+          joined: new Date().toISOString().slice(0, 10)
         };
-        const result = await sb.from('ae_clients')
-          .insert(payload).select('id').single();
+        const result = await sb.from('ae_clients').insert(payload).select('id').single();
         if (!result.error) {
           data = result.data;
           break;
@@ -566,18 +558,14 @@ async function saveClient(event) {
       }
       if (!data) throw lastError || new Error('Could not allocate a unique client ID.');
 
-      // The insert is committed. Do not let a list-refresh failure cause a resubmit.
       selectedId = data.id;
-      const link = clientLink(data.id, token);
-      await copyText(link);
-      setMessage('Client created. A private one-time access link was generated; keep it safe.', true);
-      toast('Client created. Private link copied or shown.');
+      setMessage('Client record saved. Add an email and password below to create its separate login.', true);
       try {
         await loadClients();
         selectClient(data.id);
       } catch (refreshError) {
         $('sourceLabel').textContent = 'Client saved; list refresh failed: ' + (refreshError.message || 'Unknown error');
-        setMessage('Client was saved successfully. Refresh the client list to view it. ' + (refreshError.message || ''), true);
+        setMessage('Client was saved. Refresh the client list to view it. ' + (refreshError.message || ''), true);
       }
     }
   } catch (error) {
@@ -589,28 +577,53 @@ async function saveClient(event) {
   }
 }
 
-async function rotateClientLink() {
+async function createClientLogin() {
   if (busy) return;
   if (!selectedId) {
-    toast('Save the new client first.');
+    toast('Save or select a client record first.');
+    return;
+  }
+  const email = $('clientLoginEmail').value.trim().toLowerCase();
+  const password = $('clientLoginPassword').value;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    $('loginAccountMessage').textContent = 'Enter a valid client email address.';
+    $('loginAccountMessage').className = 'helper negative';
+    return;
+  }
+  if (password.length < 10) {
+    $('loginAccountMessage').textContent = 'Use a unique password with at least 10 characters.';
+    $('loginAccountMessage').className = 'helper negative';
     return;
   }
   setBusy(true);
+  $('loginAccountMessage').textContent = 'Creating the secure Auth account…';
+  $('loginAccountMessage').className = 'helper';
   try {
     await verifyAdmin();
-    const token = randomHex(32);
-    const tokenHash = await sha256Hex(token);
-    const { error } = await sb.from('ae_clients')
-      .update({ access_token_hash: tokenHash })
-      .eq('id', selectedId);
-    if (error) throw error;
-    const link = clientLink(selectedId, token);
-    await copyText(link);
-    toast('New private link generated. Previous link is now invalid.');
-    setMessage('Access link rotated. The new link was copied or displayed once.', true);
+    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+    if (sessionError || !sessionData.session) throw new Error('Admin session expired. Sign in again.');
+    const response = await fetch(SUPABASE_URL + '/functions/v1/admin-client-account', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + sessionData.session.access_token
+      },
+      cache: 'no-store',
+      body: JSON.stringify({ client_id: selectedId, email, password })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.success !== true) {
+      throw new Error(payload.error || 'Could not create the client login.');
+    }
+    $('clientLoginPassword').value = '';
+    $('loginAccountMessage').textContent = 'Login created for ' + email + '. Share the email and password with the client privately. Login page: ' + location.origin + '/d';
+    $('loginAccountMessage').className = 'helper success-text';
+    toast('Separate client login created.');
   } catch (error) {
-    setMessage(error.message || 'Could not generate client link.');
-    toast(error.message || 'Link generation failed.');
+    $('loginAccountMessage').textContent = error.message || 'Could not create the client login.';
+    $('loginAccountMessage').className = 'helper negative';
+    toast(error.message || 'Account creation failed.');
   } finally {
     setBusy(false);
   }
@@ -647,6 +660,10 @@ async function openAdmin() {
   }
 }
 
+let adminCaptchaToken = '';
+window.alphaEdgeAdminCaptchaSuccess = token => { adminCaptchaToken = token; };
+window.alphaEdgeAdminCaptchaExpired = () => { adminCaptchaToken = ''; };
+
 $('loginForm').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy) return;
@@ -657,16 +674,27 @@ $('loginForm').addEventListener('submit', async event => {
     $('loginError').textContent = 'Use the designated AlphaEdge admin email.';
     return;
   }
+  if (!adminCaptchaToken) {
+    $('loginError').textContent = 'Complete the Cloudflare verification before signing in.';
+    return;
+  }
+  const captchaToken = adminCaptchaToken;
   setBusy(true);
   $('loginBtn').textContent = 'VERIFYING…';
   try {
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const { error } = await sb.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken }
+    });
     if (error) throw error;
     await openAdmin();
   } catch (error) {
     await sb.auth.signOut();
     $('loginError').textContent = error.message || 'Sign in failed.';
   } finally {
+    adminCaptchaToken = '';
+    if (window.turnstile) window.turnstile.reset();
     setBusy(false);
     $('loginBtn').textContent = 'SIGN IN';
   }
@@ -677,7 +705,7 @@ $('markVerifiedBtn').addEventListener('click', markPaymentVerified);
 $('autoCurveBtn').addEventListener('click', autoGenerateCurve);
 $('clientForm').addEventListener('submit', saveClient);
 $('newBtn').addEventListener('click', resetForm);
-$('copyBtn').addEventListener('click', rotateClientLink);
+$('createLoginBtn').addEventListener('click', createClientLogin);
 $('refreshBtn').addEventListener('click', async () => {
   if (busy) return;
   setBusy(true);
