@@ -12,3 +12,16 @@ test('EMA uses an SMA seed and deterministic recursive smoothing',()=>{assert.de
 test('Wilder RSI handles rising, falling and flat series',()=>{assert.equal(engine.rsi(Array.from({length:16},(_,i)=>i+1),14).at(-1),100);assert.equal(engine.rsi(Array.from({length:16},(_,i)=>16-i),14).at(-1),0);assert.equal(engine.rsi(Array(16).fill(10),14).at(-1),50);});
 test('Wilder ATR uses previous close for gaps',()=>{const bars=[{high:11,low:9,close:10},{high:13,low:12,close:12},{high:14,low:11,close:13}];assert.equal(engine.atr(bars,2).at(-1),3);});
 test('strategy requires sufficient candles and returns stable HOLD for flat market',()=>{const bars=Array.from({length:30},(_,i)=>({time:i+1,open:100,high:101,low:99,close:100,volume:1}));assert.equal(engine.analyse(bars).side,'HOLD');assert.throws(()=>engine.analyse(bars.slice(0,20)));});
+
+test('sequence analysis evaluates each candle after the saved checkpoint',()=>{
+ const bars=Array.from({length:35},(_,i)=>({time:i+1,open:100+i,high:102+i,low:99+i,close:101+i,volume:1}));
+ const series=engine.analyseSequence(bars,30);
+ assert.deepEqual(series.map(x=>x.bar.time),[31,32,33,34,35]);
+ assert.ok(series.every(x=>x.side==='BUY'));
+});
+test('first paper-engine run evaluates only the newest candle, not historical bars',()=>{
+ const bars=Array.from({length:35},(_,i)=>({time:i+1,open:100+i,high:102+i,low:99+i,close:101+i,volume:1}));
+ const series=engine.analyseSequence(bars,0);
+ assert.equal(series.length,1);
+ assert.equal(series[0].bar.time,35);
+});
