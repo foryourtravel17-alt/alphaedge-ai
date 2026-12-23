@@ -75,6 +75,10 @@
   const last=bars[bars.length-1];
   return last.time+tfSeconds<=nowSeconds&&nowSeconds-(last.time+tfSeconds)<=tfSeconds*maxAgeIntervals;
  }
+ function sizingEquity(startingCapital,realizedPnl){
+  if(!finite(startingCapital)||!finite(realizedPnl)||startingCapital<=0)return 0;
+  return Math.max(0,startingCapital+realizedPnl);
+ }
  function eventKey(userId,symbol,timeframe,barTime,eventType){
   if(![userId,symbol,timeframe,eventType].every(x=>typeof x==='string'&&x.length>0)||!finite(barTime)||barTime<=0)throw new Error('Invalid event identity');
   return [userId,symbol,timeframe,String(barTime),eventType].join(':');
@@ -87,5 +91,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,netPnl,ema,rsi,atr,analyse,analyseSequence,validBar,normalizeBars,isTradeableData,eventKey,positionKey});
+ return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,validBar,normalizeBars,isTradeableData,eventKey,positionKey});
 });
