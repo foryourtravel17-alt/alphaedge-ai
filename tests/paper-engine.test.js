@@ -25,3 +25,35 @@ test('first paper-engine run evaluates only the newest candle, not historical ba
  assert.equal(series.length,1);
  assert.equal(series[0].bar.time,35);
 });
+
+test('cash-only sizing never exceeds virtual equity notional',()=>{
+ const qty=engine.sizeQuantity(1000,.005,1,.0001,.0005,.0005);
+ assert.ok(qty>0);
+ assert.ok(qty*1<=1000+1e-9);
+});
+test('strict numeric validation rejects null-like and malformed candles',()=>{
+ assert.equal(engine.validBar({time:1,open:1,high:2,low:1,close:1.5,volume:0}),true);
+ assert.equal(engine.validBar({time:'1',open:1,high:2,low:1,close:1.5,volume:0}),false);
+ assert.equal(engine.validBar({time:1,open:1,high:1,low:2,close:1.5,volume:0}),false);
+ assert.equal(engine.validBar({time:1,open:1,high:2,low:1,close:1.5,volume:-1}),false);
+});
+test('bar normalization sorts and deduplicates timestamps deterministically',()=>{
+ const a={time:2,open:2,high:3,low:1,close:2,volume:4};
+ const b={time:1,open:1,high:2,low:.5,close:1.5,volume:3};
+ assert.deepEqual(engine.normalizeBars([a,b,a]),[b,a]);
+});
+test('fallback, stale, unfinished and insufficient data are never tradeable',()=>{
+ const bars=Array.from({length:30},(_,i)=>({time:1000+i*60,open:100,high:101,low:99,close:100,volume:1}));
+ assert.equal(engine.isTradeableData({source:'fallback',delayed:true,bars},3000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},3000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars:bars.slice(0,20)},3000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:true,bars},10000,60),false);
+ assert.equal(engine.isTradeableData({source:'provider',delayed:false,bars},3000,60),false);
+});
+test('event keys and position identities isolate user, symbol and timeframe',()=>{
+ const a=engine.eventKey('u1','NIFTY','1h',123,'OPEN');
+ assert.notEqual(a,engine.eventKey('u1','NIFTY','15m',123,'OPEN'));
+ assert.notEqual(a,engine.eventKey('u2','NIFTY','1h',123,'OPEN'));
+ assert.equal(engine.positionKey('NIFTY','1h'),'NIFTY:1h');
+ assert.notEqual(engine.positionKey('NIFTY','1h'),engine.positionKey('NIFTY','15m'));
+});
