@@ -231,3 +231,15 @@ This is a technical handover of the current implementation, not a claim that the
 - No broker API, live execution, real capital, payment, custody, or payout functionality was added. The new demo is isolated from the existing client portal and does not change `app.js`, client-dashboard Edge Function v10, or payments. It adds only the isolated `ae_paper_accounts` table and its RLS policies.
 - Paper engine refinements: the auto-pause preference now persists in browser storage, and processed-candle checkpoints are keyed by symbol plus timeframe to prevent a timeframe switch from blocking fresh signals. OHLCV rows are rejected if prices/timestamps are non-positive or candle high/low bounds are inconsistent. Open positions retain their originating timeframe. Paper-account snapshots now sync to Supabase; snapshots are still user-mutable and not independently audited.
 - CI adds syntax and feature-guard checks plus the investor route to route validation. Production deployment and investor acceptance remain pending PR review/merge and Vercel deployment.
+
+
+## 15. Paper engine hardening — draft PR #4
+
+- Draft PR: https://github.com/foryourtravel17-alt/alphaedge-ai/pull/4 (feature branch; not merged or deployed to production).
+- Pure deterministic functions are in `paper-engine.js`: EMA with SMA seed, Wilder RSI, Wilder ATR, adverse simulated fills, fee-aware risk sizing, and net P&L.
+- The investor demo consumes the shared strategy module. The signal strategy remains rules-based EMA 9/21 + RSI 14; it is not a trained machine-learning model.
+- Paper fills model adverse slippage on both entry and exit and deduct fees on both sides. Position sizing includes estimated round-trip fees and slippage in per-unit risk.
+- Provider bars must explicitly identify their source and `delayed: true`; fallback fixture bars remain separately labelled. The interface continues to show `DELAYED · ILLUSTRATIVE` and must not claim live execution or live market data.
+- Node-native tests cover deterministic indicator calculations, strategy output, fill direction, fees, and risk sizing. CI job added; its result must be checked on GitHub before considering the branch verified.
+- Server-side scheduled execution is intentionally not enabled. The current browser refresh runner is not 24/7. A server runner remains blocked on an idempotent database execution ledger, concurrency/locking, data-provider freshness and terms, authenticated invocation, RLS review, rate limits, and cost assessment.
+- No broker integration, real orders, deposits, payments, custody, payouts, or performance guarantees are present.
