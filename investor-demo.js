@@ -108,9 +108,14 @@ async function fetchBars(symbol,tf){
 function openPaper(symbol,analysis){
  if(state.data.positions.length>=MAX_OPEN)return;
  const existing=state.data.positions.some(p=>p.symbol===symbol&&p.tf===state.tf);if(existing)return;
- const reference=analysis.price,stopDistance=Math.max(analysis.atr*1.5,reference*.002),qty=window.AlphaEdgePaperEngine.sizeQuantity(state.data.startingCapital+state.data.realized+unrealized(),RISK,reference,stopDistance,FEE,SLIPPAGE,state.data.positions.reduce((sum,p)=>sum+Number(p.entry)*Number(p.qty),0)),entry=window.AlphaEdgePaperEngine.adverseFill(reference,analysis.side,'ENTRY',SLIPPAGE);
+ const reference=analysis.price,stopDistance=Math.max(analysis.atr*1.5,reference*.002);
+ const entry=window.AlphaEdgePaperEngine.adverseFill(reference,analysis.side,'ENTRY',SLIPPAGE);
+ // Match the server worker: size from realized virtual equity only; unrealized P&L is display-only.
+ const equity=window.AlphaEdgePaperEngine.sizingEquity(state.data.startingCapital,state.data.realized);
+ const exposure=state.data.positions.reduce((sum,p)=>sum+Math.max(0,Number(p.entry)||0)*Math.max(0,Number(p.qty)||0),0);
+ const qty=window.AlphaEdgePaperEngine.sizeQuantity(equity,RISK,entry,stopDistance,FEE,SLIPPAGE,exposure);
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
- const riskCash=(state.data.startingCapital+state.data.realized+unrealized())*RISK;
+ const riskCash=equity*RISK;
  if(!Number.isFinite(qty)||qty<=0)return;
  const position={id:crypto.randomUUID(),symbol,tf:state.tf,side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:Number(analysis.bar.time),entryFee:entry*qty*FEE,riskCash};
  state.data.positions.push(position);state.data.lastBar[symbol+':'+state.tf]=Number(analysis.bar.time);saveData();
