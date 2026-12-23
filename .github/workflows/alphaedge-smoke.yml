@@ -30,6 +30,9 @@ jobs:
       - name: Check bars API syntax
         run: node --check api/bars.js
 
+      - name: Check investor paper terminal syntax
+        run: node --check investor-demo.js
+
       - name: Check canvas chart renderer syntax
         run: node --check charts.js
 
@@ -93,7 +96,7 @@ jobs:
           node - <<'NODE'
           const v = require('./vercel.json');
           const r = v.rewrites || [];
-          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars']) {
+          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/investor-demo']) {
             if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
           }
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
@@ -140,7 +143,7 @@ jobs:
       - name: Check production routes are reachable
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          for path in /d /a-x7k2 /terms /app.js /style.css; do
+          for path in /d /a-x7k2 /terms /app.js /style.css /investor-demo /investor-demo.js /investor-demo.css; do
             code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app$path")
             echo "$path -> $code"
             test "$code" = "200"
@@ -155,7 +158,32 @@ jobs:
 
       - name: Guard against server secrets in frontend
         run: |
-          if grep -Ein 'SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|service_role' app.js admin.html index.html; then
+          if grep -Ein 'SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|service_role' app.js admin.html index.html investor-demo.js investor-demo.html; then
             echo "A server-side secret reference was found in frontend files."
             exit 1
           fi
+
+      - name: Check investor demo guardrails
+        run: |
+          grep -q 'DELAYED · ILLUSTRATIVE' investor-demo.html
+          grep -q 'signInWithPassword' investor-demo.js
+          grep -q "profile.role==='admin'" investor-demo.js
+          grep -q "client.status!=='ACTIVE'||client.access!==true" investor-demo.js
+          grep -q 'MAX_OPEN=3' investor-demo.js
+          grep -q 'localStorage' investor-demo.js
+          grep -q "state.auto=state.data.auto!==false" investor-demo.js
+          grep -q "state.data=await loadData()" investor-demo.js
+          grep -q "symbol+':'+state.tf" investor-demo.js
+          grep -q 'tf:state.tf' investor-demo.js
+          grep -q 'x.tf===state.tf' investor-demo.js
+          grep -q "TF_SECONDS\[state.tf\]" investor-demo.js
+          grep -q 'Insufficient completed candles' investor-demo.js
+          grep -q 'p.symbol===symbol&&p.tf===state.tf' investor-demo.js
+          grep -q 'TIMEFRAME' investor-demo.html
+          grep -q 'ae_paper_accounts' investor-demo.js
+          grep -q 'CLOUD SYNCED' investor-demo.js
+          test -f supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'enable row level security' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'ae_paper_accounts_read_owner_or_admin' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'ae_paper_accounts_insert_active_owner' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
+          grep -q 'No real orders' investor-demo.html

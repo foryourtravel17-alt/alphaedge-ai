@@ -216,3 +216,18 @@ A green static smoke check does not test a signed-in admin session, a private cl
 **Still owner-dependent:** legal/compliance approval, verified payment details, support contact, leaked-password protection setting (plan-dependent), and real mobile/admin/client browser acceptance.
 
 This is a technical handover of the current implementation, not a claim that the business is ready to accept funds or that all legal/commercial obligations have been completed.
+
+
+## 14. Investor paper-trading demo V1 — feature branch
+
+- Feature branch: `feature/investor-paper-trading-v1`.
+- New route: `/investor-demo`, served by `investor-demo.html`.
+- New files: `investor-demo.html`, `investor-demo.css`, and `investor-demo.js`.
+- Sign-in uses Supabase Auth. The frontend checks `ae_profiles.role`; investor/client users must have a `client_id` mapping to an existing `ae_clients` record with `status = ACTIVE` and `access = true`. Admin role users may also enter.
+- Existing admin client controls remain the access gate: pausing the linked client or disabling access blocks the demo on the next authentication check.
+- Paper engine: EMA 9/21 trend alignment + RSI 14 confirmation, ATR x 1.5 stop, 2R target, 0.5% virtual equity risk per trade, max three simultaneous positions, and illustrative 0.05% per-side simulated cost.
+- Supported markets are the four currently allowlisted bars symbols: NIFTY, BANKNIFTY, BTCUSDT and ETHUSDT. Timeframes available in the demo are 15m, 1h and 1d. Market bars remain delayed or fallback illustrative data.
+- Starting virtual capital is ₹10,00,000. Paper trades and P&L now sync to `public.ae_paper_accounts`, one RLS-protected row per authenticated user, with a browser-local recovery cache. Investors can read/write only their own active linked account; admins can inspect all rows. The JSON snapshot remains user-mutable and is not an independently verified broker ledger or investor statement.
+- No broker API, live execution, real capital, payment, custody, or payout functionality was added. The new demo is isolated from the existing client portal and does not change `app.js`, client-dashboard Edge Function v10, or payments. It adds only the isolated `ae_paper_accounts` table and its RLS policies.
+- Paper engine refinements: the auto-pause preference now persists in browser storage, and processed-candle checkpoints are keyed by symbol plus timeframe to prevent a timeframe switch from blocking fresh signals. OHLCV rows are rejected if prices/timestamps are non-positive or candle high/low bounds are inconsistent. Open positions retain their originating timeframe. Paper-account snapshots now sync to Supabase; snapshots are still user-mutable and not independently audited.
+- CI adds syntax and feature-guard checks plus the investor route to route validation. Production deployment and investor acceptance remain pending PR review/merge and Vercel deployment.
