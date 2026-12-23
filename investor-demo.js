@@ -218,7 +218,8 @@ function renderReplayResult(result){
  $('replayPnl').textContent=(result.realizedPnl>=0?'+':'')+money(result.realizedPnl);
  $('replayPnl').className=result.realizedPnl>=0?'ae-positive':'ae-negative';
  $('replayDrawdown').textContent=result.maxDrawdownPct.toFixed(2)+'%';
- const rows=result.trades.slice(-30).reverse().map(t=>'<tr><td>'+stamp(t.openedBar)+'</td><td class="'+(t.side==='BUY'?'ae-positive':'ae-negative')+'">'+t.side+'</td><td>'+fmt(t.entry,2)+'</td><td>'+fmt(t.exit,2)+'</td><td>'+safe(t.reason)+'</td><td class="'+(t.net>=0?'ae-positive':'ae-negative')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
+ const audit=result.trades.slice(-30),offset=result.trades.length-audit.length;
+ const rows=audit.reverse().map((t,i)=>'<tr><td>TRADE #'+(offset+audit.length-i)+'</td><td class="'+(t.side==='BUY'?'ae-positive':'ae-negative')+'">'+t.side+'</td><td>'+fmt(t.entry,2)+'</td><td>'+fmt(t.exit,2)+'</td><td>'+safe(t.reason)+'</td><td class="'+(t.net>=0?'ae-positive':'ae-negative')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
  $('replayAuditBody').innerHTML=rows||'<tr><td colspan="6" class="ae-empty">No closed trade in this synthetic fixture sequence. An open simulated position, if any, is not counted as closed.</td></tr>';
  $('replayStatus').textContent='COMPLETE · ACCOUNT NOT MODIFIED';
 }
