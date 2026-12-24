@@ -332,3 +332,16 @@ This is a technical handover of the current implementation, not a claim that the
 - Do not activate the production hourly worker. The production Edge Function is still the older deployed version; the approved multi-user data source gate remains closed (`MARKET_DATA_APPROVED=false`), and the cron job remains inactive.
 - No production SQL migration, worker deployment, RLS/auth change, data mutation, merge, or Vercel production deployment was performed.
 - Release checks on commit `c6027e9` passed: AlphaEdge smoke checks and Render static-bundle smoke. The later SQL hardening commits require fresh verification. Vercel currently reports an account build-rate-limit failure, not a code-test result.
+
+
+## 23. PostgreSQL worker migration integration tests — 24 December 2026
+
+- Added a GitHub Actions PostgreSQL 17 service workflow that bootstraps a minimal Supabase-compatible schema, applies the staged worker ledger and owner-only RLS migrations, and exercises the worker RPCs against a real disposable database.
+- The harness now starts from the existing worker-lock and trade-event table shape, including the pre-existing event-read policy. This specifically tests an upgrade over the production-style schema rather than only a fresh install.
+- Made the staged ledger migration drop/recreate its owner-read policy so reapplying the policy definition does not fail when that policy already exists.
+- Integration coverage includes null/oversized lease rejection, exclusive lock claim, successful account/event commit, duplicate-event idempotency, stale `updated_at` compare-and-swap rejection, invalid event rejection, 200-event batch cap, atomic no-partial-insert behavior, exact-owner RLS read and token-matched lock release.
+- Added a Deno type-check step for the staged Edge Function in the same CI workflow. The shell runner is available as `bash scripts/test-paper-worker-sql.sh` against a disposable PostgreSQL database.
+- Production remains unchanged. Read-only audit on 24 December confirms the existing production event table columns and constraints, existing event-owner read policy, RLS enabled on paper accounts/events/worker lock, and `alphaedge-paper-worker-hourly` inactive.
+- Production worker RPCs are still the older, less strict definitions; the deployed Edge Function is version 2 and lacks the staged designated-owner and market-data fail-closed guards.
+- The owner-only RLS migration is a breaking access change: it removes client/investor/demo access to paper-account snapshots. Do not apply it until the owner explicitly confirms that client/investor paper accounts should remain disabled.
+- Market data remains unapproved for multi-user paper execution at the ₹0/month budget. `MARKET_DATA_APPROVED=false`; no scheduler activation or real-money execution is permitted.
