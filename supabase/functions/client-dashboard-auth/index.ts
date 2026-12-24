@@ -88,7 +88,9 @@ function validClientName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length >= 2 && value.trim().length <= 80;
 }
 function validPhone(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 20 && /^[0-9+() .-]*$/.test(value);
+  if (typeof value !== "string" || value.length > 20 || !/^[0-9+() .-]+$/.test(value)) return false;
+  const digits = value.replace(/\\D/g, "");
+  return digits.length >= 10 && digits.length <= 15;
 }
 type Profile = { role: string; client_id: string | null };
 type ClientRow = Record<string, unknown> & { id: string; status: string; access: boolean };
@@ -105,15 +107,44 @@ async function completeSignup(
   if (!validEmail(email) || !confirmed) {
     throw new Error("email_verification_required");
   }
+  if (!validClientName(payload.name)) throw new Error("valid_name_required");
+  const phone = typeof payload.phone === "string" ? payload.phone.trim() : "";
+  if (!validPhone(phone)) throw new Error("invalid_phone");
   if (profile) {
     if (profile.role !== "client" || !profile.client_id) {
       throw new Error(profile.role === "admin" ? "admin_use_admin_console" : "client_profile_unavailable");
     }
+    // An OTP-verified client may safely finish or retry their own profile after a
+    // transient browser/network failure. This is idempotent and never grants access.
+    const updateQuery = new URLSearchParams({
+      id: "eq." + profile.client_id,
+      select: "id",
+    });
+    const updateResponse = await fetch(
+      projectUrl + "/rest/v1/ae_clients?" + updateQuery.toString(),
+      {
+        method: "PATCH",
+        headers: {
+          apikey: serviceKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({ name: payload.name.trim(), phone }),
+        cache: "no-store",
+      },
+    );
+    if (!updateResponse.ok) {
+      const detail = await updateResponse.text();
+      console.error("Self-signup profile retry update failed:", updateResponse.status, detail.slice(0, 300));
+      throw new Error("client_profile_creation_failed");
+    }
+    const updatedRows = await updateResponse.json();
+    if (!Array.isArray(updatedRows) || updatedRows.length !== 1) {
+      throw new Error("client_profile_creation_failed");
+    }
     return profile.client_id;
   }
-  if (!validClientName(payload.name)) throw new Error("valid_name_required");
-  const phone = typeof payload.phone === "string" ? payload.phone.trim() : "";
-  if (!validPhone(phone)) throw new Error("invalid_phone");
   
   // Reuse an unlinked record if an administrator pre-registered this verified email.
   const emailQuery = new URLSearchParams({
