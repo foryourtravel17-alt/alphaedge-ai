@@ -50,7 +50,7 @@ Keep the matching Turnstile secret configured in Supabase Auth CAPTCHA settings.
 ## 4. How the client signup works
 
 1. Client opens `https://alphaedge-ai-preview-3ifg.onrender.com/d`.
-2. They enter their own name and email address (Gmail works as an email inbox) and complete the CAPTCHA.
+2. They enter their full name, mobile number, and email address (Gmail works as an email inbox), then complete the CAPTCHA.
 3. Supabase sends a 6-digit code to that email.
 4. Client enters the code. The backend verifies the confirmed Auth email and creates or links a client record.
 5. New records start as `PENDING_VERIFY` with dashboard access disabled.
