@@ -72,6 +72,16 @@ test('fallback, stale, unfinished and insufficient data are never tradeable',()=
  assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:true,bars},10000,60),false);
  assert.equal(engine.isTradeableData({source:'provider',executionEligible:true,delayed:false,bars},3000,60),false);
 });
+test('checkpoint coverage fails closed when a saved candle has rolled out of the available window',()=>{
+ const bars=Array.from({length:30},(_,i)=>({time:1000+i*60,open:100,high:101,low:99,close:100,volume:1}));
+ assert.equal(engine.checkpointCovered(bars,0),true);
+ assert.equal(engine.checkpointCovered(bars,1000+29*60),true);
+ assert.equal(engine.checkpointCovered(bars,1000+5*60),true);
+ assert.equal(engine.checkpointCovered(bars,940),false);
+ assert.equal(engine.checkpointCovered(bars,1000+30*60),false);
+ assert.equal(engine.checkpointCovered(bars,NaN),false);
+});
+
 test('event keys are deterministic and isolate user, symbol and timeframe',()=>{
  const a=engine.eventKey('u1','NIFTY','1h',123,'OPEN');
  assert.equal(a,engine.eventKey('u1','NIFTY','1h',123,'OPEN'));
