@@ -784,8 +784,23 @@ async function loadClient() {
     renderDashboard(client);
   } catch (error) {
     console.error('Dashboard load failed:', error);
-    if (!accessToken) renderLogin('Authentication service unavailable. Reload and try again.');
-    else showMessage('Connection error', 'Check your internet connection and reload this page.', '!');
+    const detail = error && error.message ? String(error.message).slice(0, 180) : 'Unknown browser error';
+    if (!accessToken) {
+      renderLogin('Authentication service unavailable. Reload and try again. (' + detail + ')');
+    } else {
+      stopChart();
+      app.innerHTML =
+        '<section class="panel error-screen"><div class="lock-icon">!</div>' +
+        '<h2>Dashboard could not finish loading</h2>' +
+        '<p class="muted">Your sign-in may still be valid. Check your connection and retry. Technical detail: ' + esc(detail) + '</p>' +
+        '<button class="primary-btn" id="retryDashboardBtn" type="button">RETRY DASHBOARD</button></section>';
+      const retry = document.getElementById('retryDashboardBtn');
+      if (retry) retry.addEventListener('click', () => {
+        retry.disabled = true;
+        retry.textContent = 'RETRYING…';
+        loadClient();
+      });
+    }
   }
 }
 
