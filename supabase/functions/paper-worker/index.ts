@@ -29,7 +29,7 @@ function portfolioRisk(positions:any[]):number{
  return total;
 }
 function pnl(side:"BUY"|"SELL",entry:number,exit:number,qty:number){return (side==="BUY"?exit-entry:entry-exit)*qty-(entry+exit)*qty*FEE;}
-function valid(b:Bar){return [b.time,b.open,b.high,b.low,b.close,b.volume].every(finite)&&b.time>0&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);}
+function valid(b:Bar){return [b.time,b.open,b.high,b.low,b.close,b.volume].every(finite)&&b.time>0&&b.open>0&&b.low>0&&b.volume>=0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);}
 function validateClosedBars(input:Bar[],nowSeconds:number):Bar[]{
  if(!Array.isArray(input)||input.length<25||!finite(nowSeconds))throw new Error("invalid_market_history");
  const seen=new Set<number>();let previous=0;
