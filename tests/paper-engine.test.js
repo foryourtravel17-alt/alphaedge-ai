@@ -201,7 +201,7 @@ test('investor paper account saves use updated_at compare-and-swap to prevent st
 
 test('worker commit RPC bounds and validates every ledger event before insertion',()=>{
  const fs=require('node:fs');
- const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224130000_add_paper_worker_ledger.sql'),'utf8');
+ const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql'),'utf8');
  for(const rule of [
   "p_lease_seconds is null or p_lease_seconds<15 or p_lease_seconds>300",
   "p_lock_token is null or p_user_id is null",
@@ -220,7 +220,7 @@ test('worker commit RPC bounds and validates every ledger event before insertion
 
 test('worker lease and account commit are serialized with lock and version checks',()=>{
  const fs=require('node:fs');
- const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224130000_add_paper_worker_ledger.sql'),'utf8');
+ const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql'),'utf8');
  for(const rule of [
   "where id=true and (locked_until is null or locked_until<now()) returning lock_token into v_token",
   "locked_until>now() for update",
