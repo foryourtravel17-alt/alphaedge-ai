@@ -315,3 +315,17 @@ test('browser and worker prevent ambiguous same-candle re-entry after an exit',(
  assert.match(worker,/let closedThisBar=false/);
  assert.match(worker,/if\(!closedThisBar&&s\.auto!==false&&a\.side!=="HOLD"/);
 });
+
+test('synthetic replay waits until the next candle after an exit before re-entry',()=>{
+ const bars=Array.from({length:34},(_,i)=>{
+  const close=100+i,open=i?99+i:100;
+  const bar={time:1701000000+i*3600,open,high:close+1,low:close-1,close,volume:100};
+  if(i===25||i===27)bar.low=close-10;
+  return bar;
+ });
+ const replay=engine.simulateReplay(bars);
+ assert.ok(replay.trades.length>=2,'fixture should produce two stop events');
+ assert.equal(replay.trades[0].closedBar,bars[25].time);
+ assert.equal(replay.trades[1].openedBar,bars[26].time);
+ assert.equal(replay.trades[1].closedBar,bars[27].time);
+});
