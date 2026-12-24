@@ -340,3 +340,12 @@ test('synthetic replay rejects malformed, duplicate, and out-of-order histories 
  const reordered=bars.map(x=>({...x}));[reordered[12],reordered[13]]=[reordered[13],reordered[12]];
  assert.throws(()=>engine.simulateReplay(reordered),/unique and strictly chronological/);
 });
+
+test('ATR rejects malformed ranges and non-positive OHLC inputs directly',()=>{
+ const valid=Array.from({length:16},(_,i)=>({high:102+i,low:99+i,close:100+i}));
+ assert.ok(Number.isFinite(engine.atr(valid,14).at(-1)));
+ assert.throws(()=>engine.atr(valid.map((b,i)=>i===7?{...b,high:b.low-1}:b),14),/Invalid ATR candle/);
+ assert.throws(()=>engine.atr(valid.map((b,i)=>i===4?{...b,close:0}:b),14),/Invalid ATR candle/);
+ assert.throws(()=>engine.atr(valid.slice(0,14),14),/Invalid ATR input/);
+ assert.throws(()=>engine.atr(valid,0),/Invalid ATR input/);
+});
