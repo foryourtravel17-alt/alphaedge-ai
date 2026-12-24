@@ -137,16 +137,18 @@ function processMarket(symbol,bars,timeframe=state.tf){
  const lastProcessed=checkpoint||Number(bars[0]?.time||0);
  const sequence=window.AlphaEdgePaperEngine.analyseSequence(bars,lastProcessed);
  for(const analysis of sequence){
-  const bar=analysis.bar,barTime=Number(bar.time);
+  const bar=analysis.bar,barTime=Number(bar.time);let closedThisBar=false;
   for(const p of [...state.data.positions].filter(x=>x.symbol===symbol&&x.tf===timeframe)){
    p.mark=analysis.price;
    if(barTime<=p.openedBar)continue;
    let exit=null,reason='';
    if(p.side==='BUY'){if(Number(bar.low)<=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.high)>=p.target){exit=p.target;reason='TARGET';}}
    else{if(Number(bar.high)>=p.stop){exit=p.stop;reason='STOP LOSS';}else if(Number(bar.low)<=p.target){exit=p.target;reason='TARGET';}}
-   if(exit!==null)closePaper(p,exit,reason,barTime);
+   if(exit!==null){closePaper(p,exit,reason,barTime);closedThisBar=true;}
   }
-  if(state.auto&&analysis.side!=='HOLD')openPaper(symbol,analysis,timeframe);
+  // An OHLC candle cannot establish whether an exit happened before a same-close re-entry.
+  // Require a later candle before reopening this symbol/timeframe.
+  if(!closedThisBar&&state.auto&&analysis.side!=='HOLD')openPaper(symbol,analysis,timeframe);
   state.data.lastBar[barKey]=barTime;
  }
  const latest=bars[bars.length-1];
