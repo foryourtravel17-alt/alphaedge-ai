@@ -26,3 +26,11 @@ test('worker market-data adapter fails closed even if called directly', () => {
   assert.ok(worker.includes('async function getBars(_symbol:string):Promise<Bar[]>'));
   assert.ok(worker.includes('throw new Error("market_data_not_approved")'));
 });
+
+test("worker rejects unfinished, stale, duplicate and unordered candles before checkpoint processing",()=>{
+ assert.match(worker,/function validateClosedBars\(input:Bar\[\],nowSeconds:number\)/);
+ assert.match(worker,/throw new Error\("unfinished_candle"\)/);
+ assert.match(worker,/throw new Error\("stale_market_history"\)/);
+ assert.match(worker,/invalid_market_history_order_or_duplicate/);
+ assert.match(worker,/bars=validateClosedBars\(bars,Date\.now\(\)\/1000\)/);
+});
