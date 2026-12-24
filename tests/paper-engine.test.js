@@ -275,3 +275,19 @@ test('owner simulator reports a replay gap instead of silently skipping unavaila
  assert.match(app,/checkpointCovered\(completed,checkpoint\)/);
  assert.match(app,/side:'GAP',detail:'Saved candle checkpoint is outside the available fixture window; reset\/replay required'/);
 });
+
+test('portfolio aggregation rejects malformed positions and impossible stop direction',()=>{
+ const validBuy={symbol:'NIFTY',tf:'1h',side:'BUY',entry:100,stop:98,qty:2};
+ assert.ok(Number.isFinite(engine.portfolioOpenRisk([validBuy],.0005,.0005)));
+ assert.equal(engine.portfolioOpenRisk([{...validBuy,stop:101}],.0005,.0005),Infinity);
+ assert.equal(engine.portfolioOpenRisk([{...validBuy,qty:NaN}],.0005,.0005),Infinity);
+ assert.equal(engine.portfolioOpenRisk([validBuy,{...validBuy,side:'SELL',stop:99}],.0005,.0005),Infinity);
+ assert.equal(engine.portfolioOpenExposure([{...validBuy,qty:-1}]),Infinity);
+ assert.equal(engine.portfolioOpenExposure([validBuy]),200);
+});
+test('malformed saved positions force both risk and cash sizing to zero',()=>{
+ const equity=10000,entry=100,stopDistance=2;
+ const risk=engine.portfolioOpenRisk([{symbol:'BTCUSDT',tf:'1h',side:'BUY',entry,stop:entry+stopDistance,qty:1}],.0005,.0005);
+ const exposure=engine.portfolioOpenExposure([{symbol:'BTCUSDT',tf:'1h',side:'BUY',entry,stop:entry+stopDistance,qty:1}]);
+ assert.equal(engine.sizeQuantity(equity,.005,entry,stopDistance,.0005,.0005,exposure,risk,.01),0);
+});
