@@ -47,6 +47,14 @@ test('bar normalization sorts and deduplicates timestamps deterministically',()=
  const b={time:1,open:1,high:2,low:.5,close:1.5,volume:3};
  assert.deepEqual(engine.normalizeBars([a,b,a]),[b,a]);
 });
+test('conflicting duplicate candle timestamps are rejected independent of input order',()=>{
+ const first={time:7,open:10,high:12,low:9,close:11,volume:100};
+ const conflict={time:7,open:10,high:13,low:9,close:12,volume:100};
+ assert.throws(()=>engine.normalizeBars([first,conflict]),/Conflicting candles share timestamp 7/);
+ assert.throws(()=>engine.normalizeBars([conflict,first]),/Conflicting candles share timestamp 7/);
+ assert.deepEqual(engine.normalizeBars([first,{...first}]),[first]);
+});
+
 test('fresh completed delayed provider bars are eligible only inside the maximum age window',()=>{
  const bars=Array.from({length:30},(_,i)=>({time:1000+i*3600,open:100,high:101,low:99,close:100,volume:1}));
  const closedAt=bars.at(-1).time+3600;
