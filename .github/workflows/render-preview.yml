@@ -60,3 +60,18 @@ jobs:
           Path("/tmp/alphaedge-admin.js").write_text(parser.blocks[-1])
           PY
           node --check /tmp/alphaedge-admin.js
+      - name: Check OTP signup and server-side approval guardrails
+        run: |
+          grep -q 'signInWithOtp' app.js
+          grep -q 'verifyOtp' app.js
+          grep -q 'captchaToken' app.js
+          grep -q "action: 'complete_signup'" app.js
+          grep -q 'Approval pending' app.js
+          grep -q 'client-dashboard-auth' app.js
+          grep -q 'email_confirmed_at' supabase/functions/client-dashboard-auth/index.ts
+          grep -q 'PENDING_VERIFY' supabase/functions/client-dashboard-auth/index.ts
+          grep -q 'ae_clients_email_lower_unique' supabase/migrations/20261224000100_add_client_signup_email.sql
+          grep -q 'SELF-SERVICE CLIENT / INVESTOR SIGNUP' admin.html
+          ! grep -q 'CREATE CLIENT LOGIN' admin.html
+          ! grep -q 'clientLoginPassword' admin.html
+
