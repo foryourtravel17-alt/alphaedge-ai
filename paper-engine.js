@@ -38,7 +38,9 @@
  }
  function atr(bars,period=14){
   if(!Array.isArray(bars)||!Number.isInteger(period)||period<1||bars.length<=period)throw new Error('Invalid ATR input');
-  const tr=[];for(let i=1;i<bars.length;i++){const b=bars[i],p=bars[i-1];if(![b.high,b.low,p.close].every(finite))throw new Error('Invalid ATR candle');tr.push(Math.max(Number(b.high)-Number(b.low),Math.abs(Number(b.high)-Number(p.close)),Math.abs(Number(b.low)-Number(p.close))));}
+  for(const b of bars){if(!b||![b.high,b.low,b.close].every(finite)||b.high<=0||b.low<=0||b.close<=0||b.high<b.low)throw new Error('Invalid ATR candle');}
+  const tr=[];for(let i=1;i<bars.length;i++){const b=bars[i],p=bars[i-1];tr.push(Math.max(b.high-b.low,Math.abs(b.high-p.close),Math.abs(b.low-p.close)));}
+  if(!tr.every(finite))throw new Error('Invalid ATR range');
   let value=tr.slice(0,period).reduce((a,b)=>a+b,0)/period;const out=Array(period).fill(null);out.push(value);
   for(let i=period;i<tr.length;i++){value=(value*(period-1)+tr[i])/period;out.push(value);}return out;
  }
