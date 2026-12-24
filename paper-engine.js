@@ -11,7 +11,7 @@
   return (Math.abs(entry-stop)+entry*(2*feeRate+2*slippageRate))*qty;
  }
  function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure=0,currentRisk=0,maxPortfolioRiskFraction=0.01){
-  if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure,currentRisk,maxPortfolioRiskFraction].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1||currentExposure<0||currentExposure>=equity||currentRisk<0||maxPortfolioRiskFraction<=0||maxPortfolioRiskFraction>0.02)return 0;
+  if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure,currentRisk,maxPortfolioRiskFraction].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||stopDistance>=entry||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1||currentExposure<0||currentExposure>=equity||currentRisk<0||maxPortfolioRiskFraction<=0||maxPortfolioRiskFraction>0.02)return 0;
   const perUnitRisk=stopDistance+entry*(2*feeRate+2*slippageRate);
   if(!Number.isFinite(perUnitRisk)||perUnitRisk<=0)return 0;
   // Enforce both a per-trade budget and a portfolio-wide open-risk ceiling.
