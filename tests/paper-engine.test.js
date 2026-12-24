@@ -121,6 +121,13 @@ test('synthetic replay rejects insufficient and malformed candle histories',()=>
  assert.throws(()=>engine.simulateReplay(null));
 });
 
+test('server worker rejects conflicting duplicate provider candles',()=>{
+ const fs=require('node:fs');
+ const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
+ assert.match(worker,/conflicting_candles_same_timestamp_/);
+ assert.match(worker,/prior\.open===b\.open&&prior\.high===b\.high&&prior\.low===b\.low&&prior\.close===b\.close&&prior\.volume===b\.volume/);
+});
+
 test('staged server worker is fail-closed and restricted to the designated owner account',()=>{
  const fs=require('node:fs');
  const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
