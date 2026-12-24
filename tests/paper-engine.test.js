@@ -187,3 +187,13 @@ test('investor paper engine fails closed and pauses when cloud persistence fails
  assert.match(app,/state\.cloudSyncHealthy=false;state\.auto=false;if\(state\.data\)state\.data\.auto=false/);
  assert.match(app,/AUTO ENGINE PAUSED/);
 });
+
+test('investor paper account saves use updated_at compare-and-swap to prevent stale-tab overwrites',()=>{
+ const fs=require('node:fs');
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../investor-demo.js'),'utf8');
+ assert.match(app,/select\('client_id,state,updated_at'\)/);
+ assert.match(app,/state\.cloudUpdatedAt=data\.updated_at/);
+ assert.match(app,/\.eq\('updated_at',state\.cloudUpdatedAt\)\.select\('updated_at'\)\.maybeSingle\(\)/);
+ assert.match(app,/if\(!updated\)throw new Error\('Cloud account changed in another session/);
+ assert.match(app,/state\.cloudUpdatedAt=updated\.updated_at/);
+});
