@@ -304,3 +304,14 @@ test('malformed saved positions force both risk and cash sizing to zero',()=>{
  const exposure=engine.portfolioOpenExposure([{symbol:'BTCUSDT',tf:'1h',side:'BUY',entry,stop:entry+stopDistance,qty:1}]);
  assert.equal(engine.sizeQuantity(equity,.005,entry,stopDistance,.0005,.0005,exposure,risk,.01),0);
 });
+
+
+test('browser and worker prevent ambiguous same-candle re-entry after an exit',()=>{
+ const fs=require('node:fs');
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../investor-demo.js'),'utf8');
+ const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
+ assert.match(app,/let closedThisBar=false/);
+ assert.match(app,/if\(!closedThisBar&&state\.auto&&analysis\.side!=='HOLD'\)openPaper/);
+ assert.match(worker,/let closedThisBar=false/);
+ assert.match(worker,/if\(!closedThisBar&&s\.auto!==false&&a\.side!=="HOLD"/);
+});
