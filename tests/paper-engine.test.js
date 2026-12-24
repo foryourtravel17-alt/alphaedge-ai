@@ -356,8 +356,8 @@ test('position sizing rejects ATR stop distances that would place a stop or targ
  assert.ok(engine.sizeQuantity(1000,.005,100,49.9,.0005,.0005)>0);
 });
 
-test('server worker suppresses entries when ATR distance is not smaller than slipped entry price',()=>{
+test('server worker suppresses entries when the two-R target would be non-positive',()=>{
  const fs=require('node:fs');
  const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
- assert.match(worker,/const qty=distance<entry\?Math\.max\(0,Math\.min\(riskQty,cashQty\)\):0/);
+ assert.match(worker,/const qty=distance\*2<entry\?Math\.max\(0,Math\.min\(riskQty,cashQty\)\):0/);
 });
