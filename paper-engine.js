@@ -89,10 +89,20 @@
   if(checkpoint===0)return true;
   return normalizeBars(bars).some(bar=>bar.time===checkpoint);
  }
+ function validateExecutionBars(bars){
+  if(!Array.isArray(bars)||bars.length<25)throw new Error('Insufficient execution candles');
+  let previous=0;
+  for(const bar of bars){
+   if(!validBar(bar))throw new Error('Invalid execution candle');
+   if(bar.time<=previous)throw new Error('Execution candles must be unique and strictly chronological');
+   previous=bar.time;
+  }
+  return bars;
+ }
  function isTradeableData(meta,nowSeconds,tfSeconds,maxAgeIntervals=3){
   if(!meta||meta.executionEligible!==true||meta.delayed!==true||meta.source!=='provider')return false;
   if(!finite(nowSeconds)||!finite(tfSeconds)||tfSeconds<=0||!finite(maxAgeIntervals)||maxAgeIntervals<1)return false;
-  const bars=normalizeBars(meta.bars||[]);if(bars.length<25)return false;
+  let bars;try{bars=validateExecutionBars(meta.bars);}catch(_){return false;}
   const last=bars[bars.length-1];
   return last.time+tfSeconds<=nowSeconds&&nowSeconds-(last.time+tfSeconds)<=tfSeconds*maxAgeIntervals;
  }
@@ -218,5 +228,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,positionRisk,sizingEquity,portfolioOpenRisk,portfolioOpenExposure,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
+ return Object.freeze({adverseFill,sizeQuantity,positionRisk,sizingEquity,portfolioOpenRisk,portfolioOpenExposure,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,validateExecutionBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
 });
