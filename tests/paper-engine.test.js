@@ -351,9 +351,9 @@ test('ATR rejects malformed ranges and non-positive OHLC inputs directly',()=>{
 });
 
 test('position sizing rejects ATR stop distances that would place a stop or target at a non-positive price',()=>{
- assert.equal(engine.sizeQuantity(1000,.005,100,100,.0005,.0005),0);
- assert.equal(engine.sizeQuantity(1000,.005,100,101,.0005,.0005),0);
- assert.ok(engine.sizeQuantity(1000,.005,100,99,.0005,.0005)>0);
+ assert.equal(engine.sizeQuantity(1000,.005,100,50,.0005,.0005),0);
+ assert.equal(engine.sizeQuantity(1000,.005,100,50.1,.0005,.0005),0);
+ assert.ok(engine.sizeQuantity(1000,.005,100,49.9,.0005,.0005)>0);
 });
 
 test('server worker suppresses entries when ATR distance is not smaller than slipped entry price',()=>{
