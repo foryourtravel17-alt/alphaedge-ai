@@ -134,8 +134,9 @@
  }
 
  function simulateReplay(bars){
-  const series=normalizeBars(bars);
-  if(series.length<25)throw new Error('At least 25 valid synthetic candles are required for replay');
+  // Replay fixtures are inputs to an auditable simulation, not data to silently repair.
+  // Reject malformed, duplicate, or out-of-order bars rather than dropping/sorting them.
+  const series=validateExecutionBars(bars);
   const startingCapital=1000000,riskFraction=.005,feeRate=.0005,slippageRate=.0005,stopAtrMultiple=1.5,targetMultiple=2;
   let realized=0,position=null,peak=startingCapital,maxDrawdown=0;
   const trades=[],equityCurve=[];
