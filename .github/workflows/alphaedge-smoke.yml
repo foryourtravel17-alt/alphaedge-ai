@@ -201,6 +201,8 @@ jobs:
           grep -q 'const byTime=new Map<number,Bar>()' supabase/functions/paper-worker/index.ts
           grep -q 'MAX_BAR_AGE_SECONDS' supabase/functions/paper-worker/index.ts
           grep -q 'const MARKET_DATA_APPROVED=false' supabase/functions/paper-worker/index.ts
+          ! grep -Eq 'query1\\.finance\\.yahoo\\.com|data-api\\.binance\\.vision|api\\.binance\\.com' supabase/functions/paper-worker/index.ts
+          grep -q 'throw new Error("market_data_not_approved")' supabase/functions/paper-worker/index.ts
           grep -q 'if(!MARKET_DATA_APPROVED)return reply(503' supabase/functions/paper-worker/index.ts
           grep -q 'const startingCapital=s.startingCapital,realized=s.realized??0' supabase/functions/paper-worker/index.ts
           grep -q 'sizingEquity(state.data.startingCapital,state.data.realized)' investor-demo.js
@@ -266,4 +268,4 @@ jobs:
       - name: Check paper engine syntax
         run: node --check paper-engine.js
       - name: Run deterministic paper engine tests
-        run: node --test tests/paper-engine.test.js
+        run: node --test tests/paper-engine.test.js tests/paper-worker-guard.test.js
