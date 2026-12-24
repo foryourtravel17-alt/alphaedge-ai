@@ -21,6 +21,7 @@ create index if not exists ae_paper_trade_events_user_created_idx on public.ae_p
 alter table public.ae_paper_trade_events enable row level security;
 revoke all on public.ae_paper_trade_events from anon,authenticated;
 grant select on public.ae_paper_trade_events to authenticated;
+drop policy if exists ae_paper_trade_events_owner_read on public.ae_paper_trade_events;
 create policy ae_paper_trade_events_owner_read on public.ae_paper_trade_events
  for select to authenticated using(user_id=(select auth.uid()));
 
