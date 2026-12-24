@@ -6,13 +6,14 @@ const MARKET_DATA_APPROVED=false;
 const SYMBOLS=["NIFTY","BANKNIFTY","BTCUSDT","ETHUSDT"];
 const TF="1h",TF_SECONDS=3600,MAX_BAR_AGE_SECONDS=TF_SECONDS*3,FEE=.0005,SLIPPAGE=.0005,RISK=.005,MAX_OPEN=3;
 type Bar={time:number;open:number;high:number;low:number;close:number;volume:number};
+type Signal={side:"BUY"|"SELL"|"HOLD";price:number;atr:number;bar:Bar};
 type EventRow={event_key:string;event_type:"OPEN"|"CLOSE";symbol:string;timeframe:string;bar_time:number;payload:Record<string,unknown>};
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const finite=(x:unknown):x is number=>typeof x==="number"&&Number.isFinite(x);
 function ema(v:number[],p:number){const k=2/(p+1),o:(number|null)[]=[];let x=v.slice(0,p).reduce((a,b)=>a+b,0)/p;for(let i=0;i<p-1;i++)o.push(null);o.push(x);for(let i=p;i<v.length;i++){x=v[i]*k+x*(1-k);o.push(x);}return o;}
 function rsi(v:number[],p=14){let g=0,l=0;for(let i=1;i<=p;i++){const d=v[i]-v[i-1];if(d>0)g+=d;else l-=d;}let ag=g/p,al=l/p;const calc=()=>al===0?(ag===0?50:100):100-100/(1+ag/al);const o:(number|null)[]=Array(p).fill(null);o.push(calc());for(let i=p+1;i<v.length;i++){const d=v[i]-v[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;o.push(calc());}return o;}
 function atr(b:Bar[],p=14){const tr:number[]=[];for(let i=1;i<b.length;i++)tr.push(Math.max(b[i].high-b[i].low,Math.abs(b[i].high-b[i-1].close),Math.abs(b[i].low-b[i-1].close)));let x=tr.slice(0,p).reduce((a,c)=>a+c,0)/p;for(let i=p;i<tr.length;i++)x=(x*(p-1)+tr[i])/p;return x;}
-function analyse(b:Bar[]){const c=b.map(x=>x.close),f=ema(c,9),s=ema(c,21),r=rsi(c);const side=f.at(-1)!>s.at(-1)!&&r.at(-1)!>=52?"BUY":f.at(-1)!<s.at(-1)!&&r.at(-1)!<=48?"SELL":"HOLD";return {side,price:c.at(-1)!,atr:atr(b),bar:b.at(-1)!};}
+function analyse(b:Bar[]):Signal{const c=b.map(x=>x.close),f=ema(c,9),s=ema(c,21),r=rsi(c);const side=f.at(-1)!>s.at(-1)!&&r.at(-1)!>=52?"BUY":f.at(-1)!<s.at(-1)!&&r.at(-1)!<=48?"SELL":"HOLD";return {side,price:c.at(-1)!,atr:atr(b),bar:b.at(-1)!};}
 function eventKey(userId:string,symbol:string,timeframe:string,barTime:number,eventType:"OPEN"|"CLOSE"){return [userId,symbol,timeframe,String(barTime),eventType].join(":");}
 function fill(price:number,side:"BUY"|"SELL",entry:boolean){return price*(1+(((side==="BUY")===entry)?1:-1)*SLIPPAGE);}
 function pnl(side:"BUY"|"SELL",entry:number,exit:number,qty:number){return (side==="BUY"?exit-entry:entry-exit)*qty-(entry+exit)*qty*FEE;}
@@ -54,7 +55,7 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string)
    // Conservative virtual equity excludes unrealized gains; open positions consume cash notional.
    const startingCapital=s.startingCapital,realized=s.realized??0;
    const equity=Number.isFinite(startingCapital)&&Number.isFinite(realized)&&startingCapital>0?Math.max(0,startingCapital+realized):0;
-   const currentExposure=s.positions.reduce((sum,p)=>sum+Math.max(0,Number(p.qty)||0)*Math.max(0,Number(p.entry)||0),0);
+   const currentExposure=s.positions.reduce((sum:number,p:any)=>sum+Math.max(0,Number(p.qty)||0)*Math.max(0,Number(p.entry)||0),0);
    const distance=Math.max(a.atr*1.5,a.price*.002),entry=fill(a.price,a.side,true);
    const perUnitRisk=distance+entry*(2*FEE+2*SLIPPAGE);
    const riskQty=perUnitRisk>0?(equity*RISK)/perUnitRisk:0;
