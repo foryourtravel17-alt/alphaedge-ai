@@ -29,7 +29,7 @@ returns uuid language plpgsql security definer set search_path=''
 as $$
 declare v_token uuid := null;
 begin
- if p_lease_seconds<15 or p_lease_seconds>300 then raise exception 'invalid_lease'; end if;
+ if p_lease_seconds is null or p_lease_seconds<15 or p_lease_seconds>300 then raise exception 'invalid_lease'; end if;
  update public.ae_paper_worker_lock set lock_token=gen_random_uuid(),locked_until=now()+make_interval(secs=>p_lease_seconds),updated_at=now()
  where id=true and (locked_until is null or locked_until<now()) returning lock_token into v_token;
  return v_token;
@@ -42,9 +42,16 @@ returns boolean language plpgsql security definer set search_path=''
 as $$
 declare v_account public.ae_paper_accounts%rowtype;
 begin
- if jsonb_typeof(p_state)<>'object' or jsonb_typeof(p_state->'positions')<>'array' or jsonb_typeof(p_state->'history')<>'array'
- or jsonb_typeof(p_state->'lastBar')<>'object' or jsonb_array_length(p_state->'positions')>3
- or jsonb_array_length(p_state->'history')>100 or pg_column_size(p_state)>262144 or jsonb_typeof(p_events)<>'array'
+ if p_lock_token is null or p_user_id is null
+ or jsonb_typeof(p_state) is distinct from 'object'
+ or jsonb_typeof(p_state->'positions') is distinct from 'array'
+ or jsonb_typeof(p_state->'history') is distinct from 'array'
+ or jsonb_typeof(p_state->'lastBar') is distinct from 'object'
+ or jsonb_array_length(p_state->'positions')>3
+ or jsonb_array_length(p_state->'history')>100
+ or pg_column_size(p_state)>262144
+ or jsonb_typeof(p_events) is distinct from 'array'
+ or pg_column_size(p_events)>524288
  then raise exception 'invalid_paper_state'; end if;
  perform 1 from public.ae_paper_worker_lock where id=true and lock_token=p_lock_token and locked_until>now() for update;
  if not found then return false; end if;
@@ -65,7 +72,9 @@ begin
    or e->>'timeframe' not in ('15m','1h','1d')
    or jsonb_typeof(e->'bar_time') is distinct from 'number'
    or case when jsonb_typeof(e->'bar_time')='number'
-      then (e->>'bar_time')::numeric<=0 or trunc((e->>'bar_time')::numeric)<>(e->>'bar_time')::numeric
+      then (e->>'bar_time')::numeric<=0
+        or (e->>'bar_time')::numeric>9223372036854775807
+        or trunc((e->>'bar_time')::numeric)<>(e->>'bar_time')::numeric
       else true end
    or jsonb_typeof(e->'payload') is distinct from 'object'
  ) then raise exception 'invalid_paper_event'; end if;
