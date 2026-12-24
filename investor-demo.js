@@ -12,7 +12,7 @@ const markets=[
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
 const OWNER_EMAIL='foryourtravel17@gmail.com',START=1000000,RISK=.005,FEE=.0005,SLIPPAGE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
-const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0,cloudSyncHealthy:false,replayBusy:false};
+const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0,cloudSyncHealthy:false,cloudUpdatedAt:null,replayBusy:false};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -28,15 +28,17 @@ function normalizeData(value){
 }
 function loadLocalData(){try{const raw=localStorage.getItem(state.accountKey);return raw?normalizeData(JSON.parse(raw)):freshData();}catch(e){if(e instanceof SyntaxError)return freshData();throw e;}}
 async function loadData(){
- const {data,error}=await supabase.from('ae_paper_accounts').select('client_id,state').eq('user_id',state.user.id).maybeSingle();
+ const {data,error}=await supabase.from('ae_paper_accounts').select('client_id,state,updated_at').eq('user_id',state.user.id).maybeSingle();
  if(error)throw new Error('Could not load your cloud paper account: '+error.message);
  if(data){
   if(data.client_id!==null)throw new Error('Owner paper account must not be linked to a client profile.');
+  state.cloudUpdatedAt=data.updated_at;
   return normalizeData(data.state);
  }
  const initial=loadLocalData();
- const {error:saveError}=await supabase.from('ae_paper_accounts').upsert({user_id:state.user.id,client_id:null,state:initial,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+ const {data:created,error:saveError}=await supabase.from('ae_paper_accounts').upsert({user_id:state.user.id,client_id:null,state:initial,updated_at:new Date().toISOString()},{onConflict:'user_id'}).select('updated_at').single();
  if(saveError)throw new Error('Could not initialize your cloud paper account: '+saveError.message);
+ state.cloudUpdatedAt=created.updated_at;
  return initial;
 }
 function setSyncStatus(value){const el=$('syncStatus');if(el)el.textContent=value;}
@@ -48,8 +50,10 @@ function saveData(){
  setSyncStatus('CLOUD SYNCING');
  state.persistQueue=state.persistQueue.then(async()=>{
   if(!state.user||state.user.id!==userId||!state.cloudSyncHealthy)return;
-  const {error}=await supabase.from('ae_paper_accounts').upsert({user_id:userId,client_id:null,state:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  const {data:updated,error}=await supabase.from('ae_paper_accounts').update({state:snapshot,updated_at:new Date().toISOString()}).eq('user_id',userId).eq('updated_at',state.cloudUpdatedAt).select('updated_at').maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error('Cloud account changed in another session. Reload before continuing.');
+  state.cloudUpdatedAt=updated.updated_at;
   if(seq===state.saveSeq)setSyncStatus('CLOUD SYNCED');
  }).catch(error=>{state.cloudSyncHealthy=false;state.auto=false;if(state.data)state.data.auto=false;if(seq===state.saveSeq){setSyncStatus('CLOUD SYNC FAILED · ENGINE PAUSED');setStatus('PAPER SAVE FAILED · AUTO ENGINE PAUSED · '+(error.message||'Retry required'));if(state.user)renderEngine();}});
 }
@@ -92,7 +96,7 @@ async function saveRecoveredPassword(){
  if(error){$('recoveryError').textContent=error.message;return;}
  $('recoveryPanel').classList.add('hidden');$('recoveryError').textContent='Password updated. Sign in with your new password.';await supabase.auth.signOut();showLogin('Password updated. Sign in with your new password.');
 }
-async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.cloudSyncHealthy=false;state.persistQueue=Promise.resolve();showLogin();}
+async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.cloudSyncHealthy=false;state.cloudUpdatedAt=null;state.persistQueue=Promise.resolve();showLogin();}
 function ema(values,period){return window.AlphaEdgePaperEngine.ema(values,period);}
 function analyse(bars){return window.AlphaEdgePaperEngine.analyse(bars);}
 async function fetchBars(symbol,tf){
