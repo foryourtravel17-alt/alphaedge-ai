@@ -197,3 +197,16 @@ test('investor paper account saves use updated_at compare-and-swap to prevent st
  assert.match(app,/if\(!updated\)throw new Error\('Cloud account changed in another session/);
  assert.match(app,/state\.cloudUpdatedAt=updated\.updated_at/);
 });
+
+
+test('worker commit RPC bounds and validates every ledger event before insertion',()=>{
+ const fs=require('node:fs');
+ const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224130000_add_paper_worker_ledger.sql'),'utf8');
+ assert.match(sql,/jsonb_array_length\(p_events\)>200/);
+ assert.match(sql,/length\(e->>'event_key'\)>256/);
+ assert.match(sql,/e->>'event_type' not in \('OPEN','CLOSE'\)/);
+ assert.match(sql,/e->>'symbol' not in \('NIFTY','BANKNIFTY','BTCUSDT','ETHUSDT'\)/);
+ assert.match(sql,/e->>'timeframe' not in \('15m','1h','1d'\)/);
+ assert.match(sql,/jsonb_typeof\(e->'payload'\)<>'object'/);
+ assert.match(sql,/raise exception 'invalid_paper_event'/);
+});
