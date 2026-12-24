@@ -35,10 +35,12 @@
     <h1 class="client-name">Admin sign in</h1>
     <p class="muted small">Sign in with the designated AlphaEdge administrator account.</p>
     <form id="loginForm">
-      <div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" placeholder="Your Supabase Auth password" autocomplete="current-password" required></div>
-      <div class="cf-turnstile" data-sitekey="0x4AAAAAAG-jk-XtTMqhyCCS" data-callback="alphaEdgeAdminCaptchaSuccess" data-expired-callback="alphaEdgeAdminCaptchaExpired"></div>
-      <button class="primary-btn" id="loginBtn" type="submit">SIGN IN</button>
+      <div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" value="foryourtravel17@gmail.com" required></div>
+      <div id="adminOtpField" class="field hidden"><label for="adminOtp">6-digit email code</label><input id="adminOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter email OTP"></div>
+      <p id="adminOtpHint" class="helper">A one-time sign-in code will be sent to the designated admin email. No admin password required.</p>
+      <div id="adminCaptcha" class="cf-turnstile" data-sitekey="0x4AAAAAAG-jk-XtTMqhyCCS" data-callback="alphaEdgeAdminCaptchaSuccess" data-expired-callback="alphaEdgeAdminCaptchaExpired"></div>
+      <button class="primary-btn" id="loginBtn" type="submit">SEND ADMIN CODE</button>
+      <button class="secondary-btn hidden" id="adminResendBtn" type="button">RESEND CODE</button>
       <p id="loginError" class="negative small" role="alert"></p>
     </form>
   </section>
@@ -605,43 +607,69 @@ async function openAdmin() {
 }
 
 let adminCaptchaToken = '';
+let adminOtpSent = false;
 window.alphaEdgeAdminCaptchaSuccess = token => { adminCaptchaToken = token; };
 window.alphaEdgeAdminCaptchaExpired = () => { adminCaptchaToken = ''; };
+
+async function sendAdminOtp() {
+  const email = $('adminEmail').value.trim().toLowerCase();
+  if (email !== ADMIN_EMAIL) throw new Error('Use the designated AlphaEdge admin email.');
+  if (!adminCaptchaToken) throw new Error('Complete the Cloudflare verification before requesting a code.');
+  const captchaToken = adminCaptchaToken;
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, captchaToken }
+  });
+  if (error) throw error;
+  adminOtpSent = true;
+  $('adminEmail').readOnly = true;
+  $('adminOtpField').classList.remove('hidden');
+  $('adminOtpHint').textContent = 'Code sent to the designated admin inbox. Enter the 6-digit code to continue.';
+  $('adminCaptcha').classList.add('hidden');
+  $('loginBtn').textContent = 'VERIFY ADMIN CODE';
+  $('adminResendBtn').classList.remove('hidden');
+}
+async function verifyAdminOtp() {
+  const email = $('adminEmail').value.trim().toLowerCase();
+  const token = $('adminOtp').value.trim();
+  if (!/^[0-9]{6}$/.test(token)) throw new Error('Enter the 6-digit email code.');
+  const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+  await openAdmin();
+}
 
 $('loginForm').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy) return;
   $('loginError').textContent = '';
-  const email = $('adminEmail').value.trim().toLowerCase();
-  const password = $('adminPassword').value;
-  if (email !== ADMIN_EMAIL) {
-    $('loginError').textContent = 'Use the designated AlphaEdge admin email.';
-    return;
-  }
-  if (!adminCaptchaToken) {
-    $('loginError').textContent = 'Complete the Cloudflare verification before signing in.';
-    return;
-  }
-  const captchaToken = adminCaptchaToken;
   setBusy(true);
-  $('loginBtn').textContent = 'VERIFYING…';
+  $('loginBtn').textContent = adminOtpSent ? 'VERIFYING…' : 'SENDING…';
   try {
-    const { error } = await sb.auth.signInWithPassword({
-      email,
-      password,
-      options: { captchaToken }
-    });
-    if (error) throw error;
-    await openAdmin();
+    if (adminOtpSent) await verifyAdminOtp();
+    else await sendAdminOtp();
   } catch (error) {
     await sb.auth.signOut();
-    $('loginError').textContent = error.message || 'Sign in failed.';
+    $('loginError').textContent = error.message || 'Admin sign in failed.';
   } finally {
     adminCaptchaToken = '';
-    if (window.turnstile) window.turnstile.reset();
+    if (window.turnstile && !adminOtpSent) window.turnstile.reset();
     setBusy(false);
-    $('loginBtn').textContent = 'SIGN IN';
+    if (adminOtpSent) $('loginBtn').textContent = 'VERIFY ADMIN CODE';
+    else $('loginBtn').textContent = 'SEND ADMIN CODE';
   }
+});
+$('adminResendBtn').addEventListener('click', async () => {
+  if (busy) return;
+  adminOtpSent = false;
+  $('adminEmail').readOnly = false;
+  $('adminOtpField').classList.add('hidden');
+  $('adminOtp').value = '';
+  $('adminCaptcha').classList.remove('hidden');
+  $('adminResendBtn').classList.add('hidden');
+  $('adminOtpHint').textContent = 'Complete Cloudflare verification to request a new admin code.';
+  $('loginBtn').textContent = 'SEND ADMIN CODE';
+  $('loginError').textContent = 'Complete verification, then request a new code.';
+  if (window.turnstile) window.turnstile.reset();
 });
 
 $('savePaymentBtn').addEventListener('click', savePaymentSettings);
