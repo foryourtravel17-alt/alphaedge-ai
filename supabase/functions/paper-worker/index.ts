@@ -83,7 +83,7 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string)
    const riskBudget=Math.min(equity*RISK,Math.max(0,equity*.01-currentRisk));
    const riskQty=perUnitRisk>0?riskBudget/perUnitRisk:0;
    const cashQty=entry>0?Math.max(0,equity-currentExposure)/entry:0;
-   const qty=distance<entry?Math.max(0,Math.min(riskQty,cashQty)):0;
+   const qty=distance*2<entry?Math.max(0,Math.min(riskQty,cashQty)):0;
    if(Number.isFinite(qty)&&qty>0){const stop=a.side==="BUY"?entry-distance:entry+distance,target=a.side==="BUY"?entry+distance*2:entry-distance*2;
     const p={id:crypto.randomUUID(),symbol,tf:TF,side:a.side,entry,mark:entry,stop,target,qty,openedAt:Date.now(),openedBar:t,entryFee:entry*qty*FEE,riskCash:equity*RISK};s.positions.push(p);events.push({event_key:eventKey(userId,symbol,TF,t,"OPEN"),event_type:"OPEN",symbol,timeframe:TF,bar_time:t,payload:p});}
   }
