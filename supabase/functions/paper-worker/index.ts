@@ -64,14 +64,15 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string)
  const key=symbol+":"+TF,last=Number(s.lastBar?.[key]||0);
  if(last>0&&!bars.some(b=>b.time===last))throw new Error("checkpoint_outside_market_window_"+key);
  const seq=last===0?[analyse(bars)]:bars.map((b,i)=>({b,i})).filter(x=>x.b.time>last).map(x=>analyse(bars.slice(0,x.i+1)));
- for(const a of seq){const b=a.bar,t=b.time;
+ for(const a of seq){const b=a.bar,t=b.time;let closedThisBar=false;
   for(const p of [...s.positions].filter((x:any)=>x.symbol===symbol&&x.tf===TF)){
    if(t<=p.openedBar)continue;let exit:number|null=null,reason="";
    if(p.side==="BUY"){if(b.low<=p.stop){exit=p.stop;reason="STOP LOSS";}else if(b.high>=p.target){exit=p.target;reason="TARGET";}}
    else{if(b.high>=p.stop){exit=p.stop;reason="STOP LOSS";}else if(b.low<=p.target){exit=p.target;reason="TARGET";}}
-   if(exit!==null)closePos(s,p,exit,reason,t,events,userId);
+   if(exit!==null){closePos(s,p,exit,reason,t,events,userId);closedThisBar=true;}
   }
-  if(s.auto!==false&&a.side!=="HOLD"&&s.positions.length<MAX_OPEN&&!s.positions.some((p:any)=>p.symbol===symbol&&p.tf===TF)){
+  // Avoid ambiguous same-candle exit/re-entry ordering from OHLC-only data.
+  if(!closedThisBar&&s.auto!==false&&a.side!=="HOLD"&&s.positions.length<MAX_OPEN&&!s.positions.some((p:any)=>p.symbol===symbol&&p.tf===TF)){
    // Conservative virtual equity excludes unrealized gains; open positions consume cash notional.
    const startingCapital=s.startingCapital,realized=s.realized??0;
    const equity=Number.isFinite(startingCapital)&&Number.isFinite(realized)&&startingCapital>0?Math.max(0,startingCapital+realized):0;
