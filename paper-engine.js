@@ -65,7 +65,17 @@
  function normalizeBars(bars){
   if(!Array.isArray(bars))throw new Error('Bars must be an array');
   const byTime=new Map();
-  for(const b of bars){if(!validBar(b))continue;byTime.set(b.time,{time:b.time,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume});}
+  for(const b of bars){
+   if(!validBar(b))continue;
+   const normalized={time:b.time,open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume};
+   const existing=byTime.get(b.time);
+   if(existing){
+    const identical=['open','high','low','close','volume'].every(k=>existing[k]===normalized[k]);
+    if(!identical)throw new Error('Conflicting candles share timestamp '+b.time);
+    continue;
+   }
+   byTime.set(b.time,normalized);
+  }
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
  }
  function isTradeableData(meta,nowSeconds,tfSeconds,maxAgeIntervals=3){
