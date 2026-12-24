@@ -177,3 +177,13 @@ test('investor dashboard isolates candle and signal caches by symbol and timefra
  assert.match(app,/function openPaper\(symbol,analysis,timeframe=state\.tf\)/);
  assert.match(app,/timeframes'\)\.querySelectorAll\('button'\)\.forEach\(x=>x\.disabled=true\)/);
 });
+
+test('investor paper engine fails closed and pauses when cloud persistence fails',()=>{
+ const fs=require('node:fs');
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../investor-demo.js'),'utf8');
+ assert.match(app,/cloudSyncHealthy:false/);
+ assert.match(app,/if\(!state\.data\|\|!state\.user\|\|!state\.cloudSyncHealthy\)return/);
+ assert.match(app,/if\(!state\.user\|\|state\.user\.id!==userId\|\|!state\.cloudSyncHealthy\)return/);
+ assert.match(app,/state\.cloudSyncHealthy=false;state\.auto=false;if\(state\.data\)state\.data\.auto=false/);
+ assert.match(app,/AUTO ENGINE PAUSED/);
+});
