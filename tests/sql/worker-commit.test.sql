@@ -1,9 +1,8 @@
 \set ON_ERROR_STOP on
-set role service_role;
-
 insert into auth.users(id,email) values ('11111111-1111-4111-8111-111111111111','foryourtravel17@gmail.com');
 insert into public.ae_paper_accounts(user_id,client_id,state,updated_at)
 values ('11111111-1111-4111-8111-111111111111',null,'{"positions":[],"history":[],"lastBar":{},"auto":true}'::jsonb,clock_timestamp()-interval '2 seconds');
+set role service_role;
 
 -- Null and out-of-range leases fail closed.
 do $$ begin
