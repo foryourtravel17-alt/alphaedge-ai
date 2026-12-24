@@ -16,6 +16,18 @@ function atr(b:Bar[],p=14){const tr:number[]=[];for(let i=1;i<b.length;i++)tr.pu
 function analyse(b:Bar[]):Signal{const c=b.map(x=>x.close),f=ema(c,9),s=ema(c,21),r=rsi(c);const side=f.at(-1)!>s.at(-1)!&&r.at(-1)!>=52?"BUY":f.at(-1)!<s.at(-1)!&&r.at(-1)!<=48?"SELL":"HOLD";return {side,price:c.at(-1)!,atr:atr(b),bar:b.at(-1)!};}
 function eventKey(userId:string,symbol:string,timeframe:string,barTime:number,eventType:"OPEN"|"CLOSE"){return [userId,symbol,timeframe,String(barTime),eventType].join(":");}
 function fill(price:number,side:"BUY"|"SELL",entry:boolean){return price*(1+(((side==="BUY")===entry)?1:-1)*SLIPPAGE);}
+function portfolioExposure(positions:any[]):number{
+ if(!Array.isArray(positions))return Infinity;
+ let total=0;
+ for(const p of positions){if(!p||!['BUY','SELL'].includes(p.side)||typeof p.symbol!=="string"||!p.symbol||typeof p.tf!=="string"||!p.tf||!finite(p.entry)||!finite(p.qty)||p.entry<=0||p.qty<=0)return Infinity;total+=p.entry*p.qty;if(!finite(total))return Infinity;}
+ return total;
+}
+function portfolioRisk(positions:any[]):number{
+ if(!Array.isArray(positions))return Infinity;
+ let total=0;
+ for(const p of positions){if(!p||!['BUY','SELL'].includes(p.side)||typeof p.symbol!=="string"||!p.symbol||typeof p.tf!=="string"||!p.tf||!finite(p.entry)||!finite(p.stop)||!finite(p.qty)||p.entry<=0||p.stop<=0||p.qty<=0||(p.side==="BUY"&&p.stop>=p.entry)||(p.side==="SELL"&&p.stop<=p.entry))return Infinity;total+=(Math.abs(p.entry-p.stop)+p.entry*(2*FEE+2*SLIPPAGE))*p.qty;if(!finite(total))return Infinity;}
+ return total;
+}
 function pnl(side:"BUY"|"SELL",entry:number,exit:number,qty:number){return (side==="BUY"?exit-entry:entry-exit)*qty-(entry+exit)*qty*FEE;}
 function valid(b:Bar){return [b.time,b.open,b.high,b.low,b.close,b.volume].every(finite)&&b.time>0&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);}
 function validateClosedBars(input:Bar[],nowSeconds:number):Bar[]{
@@ -63,8 +75,8 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string)
    // Conservative virtual equity excludes unrealized gains; open positions consume cash notional.
    const startingCapital=s.startingCapital,realized=s.realized??0;
    const equity=Number.isFinite(startingCapital)&&Number.isFinite(realized)&&startingCapital>0?Math.max(0,startingCapital+realized):0;
-   const currentExposure=s.positions.reduce((sum:number,p:any)=>sum+Math.max(0,Number(p.qty)||0)*Math.max(0,Number(p.entry)||0),0);
-   const currentRisk=s.positions.reduce((sum:number,p:any)=>sum+(Math.abs(Number(p.entry)-Number(p.stop))+Math.max(0,Number(p.entry))*(2*FEE+2*SLIPPAGE))*Math.max(0,Number(p.qty)||0),0);
+   const currentExposure=portfolioExposure(s.positions);
+   const currentRisk=portfolioRisk(s.positions);
    const distance=Math.max(a.atr*1.5,a.price*.002),entry=fill(a.price,a.side,true);
    const perUnitRisk=distance+entry*(2*FEE+2*SLIPPAGE);
    const riskBudget=Math.min(equity*RISK,Math.max(0,equity*.01-currentRisk));
