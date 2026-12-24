@@ -10,12 +10,17 @@ const allowedOrigins = new Set([
 ]);
 
 function corsHeaders(origin: string | null) {
+  // Echo only explicitly approved app origins. Keep the preview hostname
+  // exact; never reflect arbitrary origins into credentialed API responses.
+  const approvedPreview = origin === "https://alphaedge-ai-preview-3ifg.onrender.com";
+  const approvedOrigin = origin && (allowedOrigins.has(origin) || approvedPreview)
+    ? origin
+    : "https://alphaedge-ai-chi.vercel.app";
   return {
-    "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin)
-      ? origin
-      : "https://alphaedge-ai-chi.vercel.app",
-    "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info",
+    "Access-Control-Allow-Origin": approvedOrigin,
+    "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, x-supabase-api-version",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
 }
