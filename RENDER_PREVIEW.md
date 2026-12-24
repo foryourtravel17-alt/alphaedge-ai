@@ -28,7 +28,7 @@ Both Edge Functions and the client UI use the existing Render/Vercel CORS origin
 
 ### Signup and approval workflow
 
-1. The client opens `/d`, enters their own name, email and optional phone, then completes Cloudflare Turnstile.
+1. The client opens `/d`, enters full name, mobile number, and email, then completes Cloudflare Turnstile. All three fields are required.
 2. Supabase sends a 6-digit email OTP. The client enters that code on the same page.
 3. The server creates the client profile and displays **Approval pending**.
 4. In `/a-x7k2`, the admin sees the verified email and `PENDING_VERIFY` row. After reviewing it, set status to `ACTIVE`, enable **Grant dashboard access**, and save.
