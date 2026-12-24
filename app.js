@@ -93,7 +93,6 @@ function renderOtpVerification(error = '') {
 }
 function renderCompleteSignup(error = '') {
   stopChart();
-  const { data } = { data: null };
   const email = pendingSignup?.email || '';
   app.innerHTML =
     '<section class="panel login-card"><div class="eyebrow">EMAIL VERIFIED</div>' +
@@ -777,6 +776,11 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'clientOtpStartForm') requestClientOtp(event);
   else if (event.target.id === 'clientOtpVerifyForm') verifyClientOtp(event);
   else if (event.target.id === 'completeSignupForm') submitCompleteSignup(event);
+});
+document.addEventListener('click', event => {
+  if (event.target && event.target.id === 'changeClientEmailBtn') {
+    renderLogin('', pendingSignup || {});
+  }
 });
 
 const logoutButton = document.getElementById('clientLogoutBtn');
