@@ -91,6 +91,22 @@ test('event keys are deterministic and isolate user, symbol and timeframe',()=>{
  assert.notEqual(engine.positionKey('NIFTY','1h'),engine.positionKey('NIFTY','15m'));
 });
 
+test('aggregate open risk caps new paper entries at one percent of virtual equity',()=>{
+ const equity=100000,entry=100,stopDistance=2,fee=.0005,slippage=.0005;
+ const first=engine.sizeQuantity(equity,.005,entry,stopDistance,fee,slippage,0,0,.01);
+ const firstStop=entry-stopDistance;
+ const used=engine.positionRisk(entry,firstStop,first,fee,slippage);
+ assert.ok(used<=equity*.005+1e-8);
+ const second=engine.sizeQuantity(equity,.005,entry,stopDistance,fee,slippage,first*entry,used,.01);
+ const secondRisk=engine.positionRisk(entry,firstStop,second,fee,slippage);
+ assert.ok(used+secondRisk<=equity*.01+1e-8);
+ assert.equal(engine.sizeQuantity(equity,.005,entry,stopDistance,fee,slippage,0,equity*.01,.01),0);
+});
+test('invalid aggregate risk inputs fail closed',()=>{
+ assert.equal(engine.sizeQuantity(1000,.005,10,1,.0005,.0005,0,-1,.01),0);
+ assert.equal(engine.sizeQuantity(1000,.005,10,1,.0005,.0005,0,0,.5),0);
+});
+
 test('aggregate exposure cap uses only remaining virtual equity',()=>{
  const equity=1000,price=100,stop=1;
  const first=engine.sizeQuantity(equity,.005,price,stop,.0005,.0005,0);
