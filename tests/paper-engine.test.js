@@ -164,3 +164,15 @@ test('server worker retains stop-first ordering when OHLC touches both exit leve
  assert.match(worker,/if\(b\.low<=p\.stop\)\{exit=p\.stop;reason="STOP LOSS";\}else if\(b\.high>=p\.target\)/);
  assert.match(worker,/if\(b\.high>=p\.stop\)\{exit=p\.stop;reason="STOP LOSS";\}else if\(b\.low<=p\.target\)/);
 });
+
+test('investor dashboard isolates candle and signal caches by symbol and timeframe',()=>{
+ const fs=require('node:fs');
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../investor-demo.js'),'utf8');
+ assert.match(app,/const timeframe=state\.tf/);
+ assert.match(app,/state\.bars\[result\.market\.symbol\+': '\+timeframe\]/);
+ assert.match(app,/state\.bars\[state\.symbol\+': '\+state\.tf\]/);
+ assert.match(app,/state\.signals\[m\.symbol\+': '\+state\.tf\]/);
+ assert.match(app,/function processMarket\(symbol,bars,timeframe=state\.tf\)/);
+ assert.match(app,/function openPaper\(symbol,analysis,timeframe=state\.tf\)/);
+ assert.match(app,/timeframes'\)\.querySelectorAll\('button'\)\.forEach\(x=>x\.disabled=true\)/);
+});
