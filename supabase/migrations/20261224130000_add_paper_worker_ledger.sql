@@ -53,30 +53,21 @@ begin
  if jsonb_array_length(p_events)>200 then raise exception 'too_many_paper_events'; end if;
  if exists (
   select 1 from jsonb_array_elements(p_events) e
-  where jsonb_typeof(e)<>'object'
-   or jsonb_typeof(e->'event_key')<>'string'
+  where jsonb_typeof(e) is distinct from 'object'
+   or jsonb_typeof(e->'event_key') is distinct from 'string'
    or length(btrim(coalesce(e->>'event_key','')))=0
    or length(e->>'event_key')>256
+   or jsonb_typeof(e->'event_type') is distinct from 'string'
    or e->>'event_type' not in ('OPEN','CLOSE')
+   or jsonb_typeof(e->'symbol') is distinct from 'string'
    or e->>'symbol' not in ('NIFTY','BANKNIFTY','BTCUSDT','ETHUSDT')
+   or jsonb_typeof(e->'timeframe') is distinct from 'string'
    or e->>'timeframe' not in ('15m','1h','1d')
-   or jsonb_typeof(e->'bar_time')<>'number'
-   or (e->>'bar_time') !~ '^[0-9]{1,18}
- update public.ae_paper_accounts set state=p_state,updated_at=now() where user_id=p_user_id;
- return true;
-end; $$;
-revoke all on function public.ae_paper_worker_commit(uuid,uuid,timestamptz,jsonb,jsonb) from public,anon,authenticated;
-grant execute on function public.ae_paper_worker_commit(uuid,uuid,timestamptz,jsonb,jsonb) to service_role;
-
-create or replace function public.ae_paper_worker_release(p_lock_token uuid)
-returns boolean language sql security definer set search_path=''
-as $$ update public.ae_paper_worker_lock set lock_token=null,locked_until=null,updated_at=now() where id=true and lock_token=p_lock_token returning true; $$;
-revoke all on function public.ae_paper_worker_release(uuid) from public,anon,authenticated;
-grant execute on function public.ae_paper_worker_release(uuid) to service_role;
-comment on table public.ae_paper_trade_events is 'Append-only idempotent ledger for illustrative paper trades; not broker execution or audited financial records.';
-
-   or (e->>'bar_time')::numeric<=0
-   or jsonb_typeof(e->'payload')<>'object'
+   or jsonb_typeof(e->'bar_time') is distinct from 'number'
+   or case when jsonb_typeof(e->'bar_time')='number'
+      then (e->>'bar_time')::numeric<=0 or trunc((e->>'bar_time')::numeric)<>(e->>'bar_time')::numeric
+      else true end
+   or jsonb_typeof(e->'payload') is distinct from 'object'
  ) then raise exception 'invalid_paper_event'; end if;
  insert into public.ae_paper_trade_events(user_id,event_key,event_type,symbol,timeframe,bar_time,payload)
  select p_user_id,e->>'event_key',e->>'event_type',e->>'symbol',e->>'timeframe',(e->>'bar_time')::bigint,e->'payload'
