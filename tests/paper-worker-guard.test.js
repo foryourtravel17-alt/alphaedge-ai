@@ -7,17 +7,22 @@ const path = require('node:path');
 const worker = fs.readFileSync(path.join(__dirname, '../supabase/functions/paper-worker/index.ts'), 'utf8');
 
 test('scheduled worker stays fail-closed until market data is approved', () => {
-  assert.match(worker, /const MARKET_DATA_APPROVED=false/);
+  assert.ok(worker.includes('const MARKET_DATA_APPROVED=false'));
   const gate = worker.indexOf('if(!MARKET_DATA_APPROVED)return reply(503');
   const claim = worker.indexOf('ae_paper_worker_claim');
   assert.ok(gate >= 0 && claim > gate, 'approval gate must run before acquiring a database lease');
 });
 
 test('no dormant Yahoo or Binance market-data adapter remains in the worker', () => {
-  assert.doesNotMatch(worker, /query1\\.finance\\.yahoo\\.com|data-api\\.binance\\.vision|api\\.binance\\.com/);
-  assert.doesNotMatch(worker, /async function getBars\\(symbol:string\\)[\\s\\S]*?fetch\\(/);
+  for (const endpoint of ['query1.finance.yahoo.com', 'data-api.binance.vision', 'api.binance.com']) {
+    assert.equal(worker.includes(endpoint), false, 'unexpected provider endpoint: ' + endpoint);
+  }
+  const adapter = worker.slice(worker.indexOf('async function getBars'), worker.indexOf('async function isDesignatedOwner'));
+  assert.ok(adapter.length > 0);
+  assert.equal(adapter.includes('fetch('), false, 'market adapter must not make network requests');
 });
 
 test('worker market-data adapter fails closed even if called directly', () => {
-  assert.match(worker, /async function getBars\\(_symbol:string\\):Promise<Bar\\[\\]>\\{[\\s\\S]*?throw new Error\\("market_data_not_approved"\\)/);
+  assert.ok(worker.includes('async function getBars(_symbol:string):Promise<Bar[]>'));
+  assert.ok(worker.includes('throw new Error("market_data_not_approved")'));
 });
