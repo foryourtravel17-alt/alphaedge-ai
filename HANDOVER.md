@@ -320,3 +320,15 @@ This is a technical handover of the current implementation, not a claim that the
 - Next viable route at ₹0: use deterministic synthetic fixtures for strategy/engine regression tests and a private-only, owner-operated sandbox if a provider's terms explicitly allow it. Do not use personal broker API credentials as a shared feed for investor clients. A genuine client-facing NIFTY/BANKNIFTY paper simulator requires written permission/appropriate data rights or a regulator-approved alternative; if none exists at ₹0, keep index paper execution disabled.
 
 - Final market-data fail-closed CI validation requested after the latest workflow guardrail adjustment; do not treat the earlier CI success as verification of the new provider gate until the latest run completes.
+
+
+## 22. Worker ledger input validation and release gates — 24 December 2026
+
+- The staged `ae_paper_worker_claim` rejects null or out-of-range leases (15–300 seconds).
+- The staged commit RPC rejects null lock/account identifiers, non-object state, malformed positions/history/lastBar containers, non-array event batches, account snapshots over 256 KiB, and event batches over 512 KiB.
+- Ledger batches are limited to 200 events. Each event must have a bounded non-empty key, supported event type/symbol/timeframe, a positive integer timestamp within PostgreSQL bigint range, and an object payload. Invalid batches fail atomically rather than being silently filtered.
+- Added Node-native source assertions for these SQL guards. These are source-contract checks, not a substitute for running the migration against a disposable PostgreSQL/Supabase test database.
+- The scheduled AlphaEdge engineering automation remains enabled hourly and was manually run again on 24 December 2026. The latest continuation is still restricted to the feature branch and draft PR #6.
+- Do not activate the production hourly worker. The production Edge Function is still the older deployed version; the approved multi-user data source gate remains closed (`MARKET_DATA_APPROVED=false`), and the cron job remains inactive.
+- No production SQL migration, worker deployment, RLS/auth change, data mutation, merge, or Vercel production deployment was performed.
+- Release checks on commit `c6027e9` passed: AlphaEdge smoke checks and Render static-bundle smoke. The later SQL hardening commits require fresh verification. Vercel currently reports an account build-rate-limit failure, not a code-test result.
