@@ -22,3 +22,41 @@ jobs:
           node-version: 22
       - name: Build and validate the exact Render static bundle
         run: node scripts/build-render-static.js
+      - name: Check preview frontend JavaScript syntax
+        run: |
+          node --check app.js
+          node --check charts.js
+      - name: Check admin inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.external = False
+                  self.parts = []
+                  self.blocks = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      self.inside = True
+                      self.external = any(key == "src" for key, _ in attrs)
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.inside and not self.external:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.inside:
+                      body = "".join(self.parts).strip()
+                      if body:
+                          self.blocks.append(body)
+                      self.inside = False
+          parser = Scripts()
+          parser.feed(Path("admin.html").read_text())
+          if not parser.blocks:
+              raise SystemExit("No admin inline JavaScript found")
+          Path("/tmp/alphaedge-admin.js").write_text(parser.blocks[-1])
+          PY
+          node --check /tmp/alphaedge-admin.js
