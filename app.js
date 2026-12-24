@@ -199,6 +199,7 @@ async function completeClientSignup(name, phone) {
     const messages = {
       email_verification_required: 'Verify your email code first.',
       valid_name_required: 'Enter your full name.',
+      invalid_phone: 'Enter a valid mobile number (10–15 digits).',
       email_already_linked: 'This client record is already linked to another account. Contact AlphaEdge support.',
       client_registration_unavailable: 'We could not create your client record. Please retry.',
       admin_use_admin_console: 'This is an administrator account. Use the admin console instead.'
