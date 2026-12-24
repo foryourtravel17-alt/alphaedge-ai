@@ -40,3 +40,12 @@ test('worker response never labels unavailable data as a delayed provider feed',
   assert.ok(worker.includes('execution_enabled:false'));
   assert.equal(worker.includes('market_data:"delayed_provider"'), false);
 });
+
+test('server worker aggregate exposure and risk reject malformed persisted positions',()=>{
+  assert.match(worker,/function portfolioExposure\(positions:any\[\]\):number/);
+  assert.match(worker,/function portfolioRisk\(positions:any\[\]\):number/);
+  assert.match(worker,/p\.side===\"BUY\"&&p\.stop>=p\.entry/);
+  assert.match(worker,/p\.side===\"SELL\"&&p\.stop<=p\.entry/);
+  assert.match(worker,/const currentExposure=portfolioExposure\(s\.positions\)/);
+  assert.match(worker,/const currentRisk=portfolioRisk\(s\.positions\)/);
+});
