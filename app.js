@@ -69,8 +69,8 @@ function renderLogin(error = '', draft = {}) {
     '<p class="muted small">Use your own email address. We will send a 6-digit verification code. No password or private client link is needed.</p>' +
     '<form id="clientOtpStartForm">' +
     '<div class="field"><label for="clientSignupName">Full name</label><input id="clientSignupName" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Your full name" value="' + esc(pendingSignup.name) + '"></div>' +
+    '<div class="field"><label for="clientSignupPhone">Mobile number</label><input id="clientSignupPhone" type="tel" inputmode="tel" autocomplete="tel" minlength="10" maxlength="20" pattern="[+]?[0-9][0-9 ()-]{8,18}" required placeholder="10-digit mobile number" value="' + esc(pendingSignup.phone) + '"></div>' +
     '<div class="field"><label for="clientSignupEmail">Email / Gmail</label><input id="clientSignupEmail" type="email" autocomplete="email" maxlength="254" required placeholder="you@gmail.com" value="' + esc(pendingSignup.email) + '"></div>' +
-    '<div class="field"><label for="clientSignupPhone">Phone (optional)</label><input id="clientSignupPhone" type="tel" autocomplete="tel" maxlength="20" placeholder="Mobile number" value="' + esc(pendingSignup.phone) + '"></div>' +
     '<div id="clientCaptcha" style="margin:14px 0"></div>' +
     '<button class="primary-btn" id="sendClientOtpBtn" type="submit">SEND EMAIL OTP</button>' +
     '<p id="clientLoginError" class="negative small" role="alert">' + esc(error) + '</p>' +
@@ -99,9 +99,9 @@ function renderCompleteSignup(error = '') {
     '<h1 class="client-name">Complete your client profile</h1>' +
     '<p class="muted small">Your email is verified. Add your name so AlphaEdge can create your client record.</p>' +
     '<form id="completeSignupForm">' +
-    '<div class="field"><label>Verified email</label><input type="email" readonly value="' + esc(email) + '"></div>' +
     '<div class="field"><label for="completeSignupName">Full name</label><input id="completeSignupName" type="text" minlength="2" maxlength="80" required placeholder="Your full name" value="' + esc(pendingSignup?.name || '') + '"></div>' +
-    '<div class="field"><label for="completeSignupPhone">Phone (optional)</label><input id="completeSignupPhone" type="tel" maxlength="20" placeholder="Mobile number" value="' + esc(pendingSignup?.phone || '') + '"></div>' +
+    '<div class="field"><label for="completeSignupPhone">Mobile number</label><input id="completeSignupPhone" type="tel" inputmode="tel" minlength="10" maxlength="20" pattern="[+]?[0-9][0-9 ()-]{8,18}" required placeholder="10-digit mobile number" value="' + esc(pendingSignup?.phone || '') + '"></div>' +
+    '<div class="field"><label>Verified email</label><input type="email" readonly value="' + esc(email) + '"></div>' +
     '<button class="primary-btn" id="completeSignupBtn" type="submit">CREATE MY ACCOUNT</button>' +
     '<p id="completeSignupError" class="negative small" role="alert">' + esc(error) + '</p>' +
     '</form></section>';
@@ -177,12 +177,18 @@ async function requestClientOtp(event) {
   }
 }
 async function completeClientSignup(name, phone) {
-  const response = await fetch(FUNCTION_URL, {
+  let response;
+  try {
+    response = await fetch(FUNCTION_URL, {
     method: 'POST',
     headers: authHeaders(),
     cache: 'no-store',
     body: JSON.stringify({ action: 'complete_signup', name, phone })
-  });
+    });
+  } catch (networkError) {
+    renderCompleteSignup('Connection interrupted. Your email is verified; recheck your details and tap CREATE MY ACCOUNT again.');
+    throw new Error('Connection interrupted. Please tap CREATE MY ACCOUNT again.');
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.client || !payload.settings) {
     const messages = {
