@@ -115,7 +115,8 @@ function openPaper(symbol,analysis,timeframe=state.tf){
  // Match the server worker: size from realized virtual equity only; unrealized P&L is display-only.
  const equity=window.AlphaEdgePaperEngine.sizingEquity(state.data.startingCapital,state.data.realized);
  const exposure=state.data.positions.reduce((sum,p)=>sum+Math.max(0,Number(p.entry)||0)*Math.max(0,Number(p.qty)||0),0);
- const qty=window.AlphaEdgePaperEngine.sizeQuantity(equity,RISK,entry,stopDistance,FEE,SLIPPAGE,exposure);
+ const openRisk=state.data.positions.reduce((sum,p)=>sum+window.AlphaEdgePaperEngine.positionRisk(Number(p.entry),Number(p.stop),Number(p.qty),FEE,SLIPPAGE),0);
+ const qty=window.AlphaEdgePaperEngine.sizeQuantity(equity,RISK,entry,stopDistance,FEE,SLIPPAGE,exposure,openRisk,.01);
  const side=analysis.side,stop=side==='BUY'?entry-stopDistance:entry+stopDistance,target=side==='BUY'?entry+stopDistance*2:entry-stopDistance*2;
  const riskCash=equity*RISK;
  if(!Number.isFinite(qty)||qty<=0)return;
