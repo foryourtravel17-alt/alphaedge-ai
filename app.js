@@ -145,6 +145,11 @@ async function requestClientOtp(event) {
     errorNode.textContent = 'Enter your full name.';
     return;
   }
+  const phoneDigits = draft.phone.replace(/\D/g, '');
+  if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+    errorNode.textContent = 'Enter a valid mobile number (10–15 digits).';
+    return;
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email)) {
     errorNode.textContent = 'Enter a valid email address.';
     return;
