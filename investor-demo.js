@@ -12,7 +12,7 @@ const markets=[
  {symbol:'ETHUSDT',name:'ETH / USDT',venue:'CRYPTO'}
 ];
 const OWNER_EMAIL='foryourtravel17@gmail.com',START=1000000,RISK=.005,FEE=.0005,SLIPPAGE=.0005,MAX_OPEN=3,TF_SECONDS={'15m':900,'1h':3600,'1d':86400};
-const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0,replayBusy:false};
+const state={user:null,profile:null,client:null,accountKey:'',data:null,auto:true,symbol:'NIFTY',tf:'1h',bars:{},signals:{},busy:false,timer:null,persistQueue:Promise.resolve(),saveSeq:0,cloudSyncHealthy:false,replayBusy:false};
 const fmt=(v,d=2)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=v=>'₹'+fmt(v,2);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,17 +41,17 @@ async function loadData(){
 }
 function setSyncStatus(value){const el=$('syncStatus');if(el)el.textContent=value;}
 function saveData(){
- if(!state.data||!state.user)return;
+ if(!state.data||!state.user||!state.cloudSyncHealthy)return;
  state.data.auto=state.auto;
  const userId=state.user.id,snapshot=JSON.parse(JSON.stringify(state.data)),seq=++state.saveSeq;
  try{localStorage.setItem(state.accountKey,JSON.stringify(snapshot));}catch(_){setStatus('LOCAL CACHE FULL · CLOUD SYNC CONTINUES');}
  setSyncStatus('CLOUD SYNCING');
  state.persistQueue=state.persistQueue.then(async()=>{
-  if(!state.user||state.user.id!==userId)return;
+  if(!state.user||state.user.id!==userId||!state.cloudSyncHealthy)return;
   const {error}=await supabase.from('ae_paper_accounts').upsert({user_id:userId,client_id:null,state:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   if(error)throw error;
   if(seq===state.saveSeq)setSyncStatus('CLOUD SYNCED');
- }).catch(error=>{if(seq===state.saveSeq){setSyncStatus('CLOUD SYNC FAILED');setStatus('PAPER SAVE FAILED · '+(error.message||'Retry required'));}});
+ }).catch(error=>{state.cloudSyncHealthy=false;state.auto=false;if(state.data)state.data.auto=false;if(seq===state.saveSeq){setSyncStatus('CLOUD SYNC FAILED · ENGINE PAUSED');setStatus('PAPER SAVE FAILED · AUTO ENGINE PAUSED · '+(error.message||'Retry required'));if(state.user)renderEngine();}});
 }
 function setStatus(text){$('dataStatus').textContent=text;}
 function showLogin(error=''){ $('loginView').classList.remove('hidden');$('terminalView').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('loginError').textContent=error; }
@@ -66,7 +66,7 @@ async function enter(user){
  const access=await validateAccess(user);
  state.user=user;state.profile=access.profile;state.client=access.client;
  state.accountKey='alphaedge-paper-v1:'+user.id;
- state.data=await loadData();state.auto=state.data.auto!==false;
+ state.data=await loadData();state.cloudSyncHealthy=true;state.auto=state.data.auto!==false;
  $('welcomeText').textContent=(access.client?.name||user.email||'AlphaEdge administrator')+' · authenticated paper account';
  showTerminal();renderAll();await refreshAll();
  if(state.timer)clearInterval(state.timer);
@@ -92,7 +92,7 @@ async function saveRecoveredPassword(){
  if(error){$('recoveryError').textContent=error.message;return;}
  $('recoveryPanel').classList.add('hidden');$('recoveryError').textContent='Password updated. Sign in with your new password.';await supabase.auth.signOut();showLogin('Password updated. Sign in with your new password.');
 }
-async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.persistQueue=Promise.resolve();showLogin();}
+async function logout(){if(state.timer)clearInterval(state.timer);state.timer=null;try{await state.persistQueue;}catch(_){}await supabase.auth.signOut();state.user=null;state.data=null;state.cloudSyncHealthy=false;state.persistQueue=Promise.resolve();showLogin();}
 function ema(values,period){return window.AlphaEdgePaperEngine.ema(values,period);}
 function analyse(bars){return window.AlphaEdgePaperEngine.analyse(bars);}
 async function fetchBars(symbol,tf){
