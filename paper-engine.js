@@ -6,12 +6,18 @@
   const adverse=(side==='BUY')===(action==='ENTRY');
   return Number(reference)*(1+(adverse?1:-1)*Number(slippageRate));
  }
- function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure=0){
-  if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1||currentExposure<0||currentExposure>=equity)return 0;
+ function positionRisk(entry,stop,qty,feeRate=0,slippageRate=0){
+  if(![entry,stop,qty,feeRate,slippageRate].every(finite)||entry<=0||stop<=0||qty<0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1)return 0;
+  return (Math.abs(entry-stop)+entry*(2*feeRate+2*slippageRate))*qty;
+ }
+ function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure=0,currentRisk=0,maxPortfolioRiskFraction=0.01){
+  if(![equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure,currentRisk,maxPortfolioRiskFraction].every(finite)||equity<=0||riskFraction<=0||riskFraction>0.02||entry<=0||stopDistance<=0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1||currentExposure<0||currentExposure>=equity||currentRisk<0||maxPortfolioRiskFraction<=0||maxPortfolioRiskFraction>0.02)return 0;
   const perUnitRisk=stopDistance+entry*(2*feeRate+2*slippageRate);
   if(!Number.isFinite(perUnitRisk)||perUnitRisk<=0)return 0;
-  // Cash-only paper sizing: risk budget is a ceiling, never permission to use leverage.
-  const riskQty=(equity*riskFraction)/perUnitRisk;
+  // Enforce both a per-trade budget and a portfolio-wide open-risk ceiling.
+  const remainingPortfolioRisk=Math.max(0,equity*maxPortfolioRiskFraction-currentRisk);
+  const riskBudget=Math.min(equity*riskFraction,remainingPortfolioRisk);
+  const riskQty=riskBudget/perUnitRisk;
   const notionalQty=(equity-currentExposure)/entry;
   return Math.max(0,Math.min(riskQty,notionalQty));
  }
@@ -190,5 +196,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
+ return Object.freeze({adverseFill,sizeQuantity,positionRisk,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
 });
