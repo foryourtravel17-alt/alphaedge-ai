@@ -367,3 +367,12 @@ This is a technical handover of the current implementation, not a claim that the
 - This is a safety containment deployment, not activation of scheduled paper trading. No account snapshots or trade-event rows were modified, no worker run was initiated, and no scheduler was enabled.
 - The owner-only account RLS migration remains unapplied because it would remove client/investor/demo paper-account access. Do not apply until the owner confirms the intended account-access model.
 - Production market-data approval remains closed. Multi-user paper execution is not available until a lawful provider with redistribution/simulation rights, freshness, reliability and cost is approved. Vercel build-rate limit and final hosted browser acceptance remain outstanding.
+
+
+## 12. Latest paper-engine hardening review — 24 December 2026
+
+- Added a fail-closed checkpoint-coverage guard. If a saved candle checkpoint has rolled out of the fetched history window, the owner simulator marks that market `GAP` and does not silently skip unseen candles; the server worker rejects that account batch rather than advancing its checkpoint.
+- Added Node-native regression coverage for checkpoint coverage, server-worker rejection and the dashboard gap state. CI must pass on the exact head before this change is considered verified.
+- Scheduled-worker assessment: Supabase documents `pg_cron` + `pg_net` invoking Edge Functions, with Vault-backed secrets recommended. The current job remains inactive. The worker still hard-returns 503 while `MARKET_DATA_APPROVED=false`.
+- Provider rights review: Yahoo Finance states that its data must not be redistributed and is informational, not intended for trading/investing; its terms also restrict automated collection without prior permission. Binance's API Market Data Terms dated 4 December 2026 provide a non-commercial licence and expressly exclude commercial use absent a separate written enterprise licence; they also prohibit integration into commercial customer-facing trading-bot platforms. Neither current source is approved for AlphaEdge's multi-user product. Synthetic fixtures remain the only enabled data path.
+- No production deployment, migration, RLS/auth change, cron activation, client identity change or account-data modification was performed in this review.

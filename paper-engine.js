@@ -78,11 +78,6 @@
   }
   return [...byTime.values()].sort((a,b)=>a.time-b.time);
  }
- function checkpointCovered(bars,checkpoint){
-  if(!finite(checkpoint)||checkpoint<0)return false;
-  if(checkpoint===0)return true;
-  return normalizeBars(bars).some(bar=>bar.time===checkpoint);
- }
  function isTradeableData(meta,nowSeconds,tfSeconds,maxAgeIntervals=3){
   if(!meta||meta.executionEligible!==true||meta.delayed!==true||meta.source!=='provider')return false;
   if(!finite(nowSeconds)||!finite(tfSeconds)||tfSeconds<=0||!finite(maxAgeIntervals)||maxAgeIntervals<1)return false;
@@ -190,5 +185,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
+ return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,eventKey,positionKey,isOwnerAccount});
 });

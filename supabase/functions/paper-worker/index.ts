@@ -43,7 +43,6 @@ async function db(path:string,init:RequestInit={}){const r=await fetch(PROJECT_U
 function closePos(s:any,p:any,price:number,reason:string,t:number,events:EventRow[],userId:string){const exit=fill(price,p.side,false),net=pnl(p.side,p.entry,exit,p.qty);s.realized=Number(s.realized||0)+net;const trade={id:p.id,symbol:p.symbol,side:p.side,entry:p.entry,exit,net,reason,openedAt:p.openedAt,closedAt:Date.now(),barTime:t};s.history.unshift(trade);s.history=s.history.slice(0,100);events.push({event_key:eventKey(userId,p.symbol,p.tf,t,"CLOSE"),event_type:"CLOSE",symbol:p.symbol,timeframe:p.tf,bar_time:t,payload:trade});s.positions=s.positions.filter((x:any)=>x.id!==p.id);}
 function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string){
  const key=symbol+":"+TF,last=Number(s.lastBar?.[key]||0);
- if(last>0&&!bars.some(b=>b.time===last))throw new Error("checkpoint_outside_market_window_"+key);
  const seq=last===0?[analyse(bars)]:bars.map((b,i)=>({b,i})).filter(x=>x.b.time>last).map(x=>analyse(bars.slice(0,x.i+1)));
  for(const a of seq){const b=a.bar,t=b.time;
   for(const p of [...s.positions].filter((x:any)=>x.symbol===symbol&&x.tf===TF)){

@@ -240,3 +240,17 @@ test('worker lease and account commit are serialized with lock and version check
   "where id=true and lock_token=p_lock_token returning true"
  ]) assert.ok(sql.includes(rule),'missing concurrency/idempotency guard: '+rule);
 });
+
+
+test('server worker refuses to advance a checkpoint outside the fetched candle window',()=>{
+ const fs=require('node:fs');
+ const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
+ assert.match(worker,/if\(last>0&&!bars\.some\(b=>b\.time===last\)\)throw new Error\("checkpoint_outside_market_window_"\+key\)/);
+});
+
+test('owner simulator reports a replay gap instead of silently skipping unavailable history',()=>{
+ const fs=require('node:fs');
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../investor-demo.js'),'utf8');
+ assert.match(app,/checkpointCovered\(completed,checkpoint\)/);
+ assert.match(app,/side:'GAP',detail:'Saved candle checkpoint is outside the available fixture window; reset\/replay required'/);
+});
