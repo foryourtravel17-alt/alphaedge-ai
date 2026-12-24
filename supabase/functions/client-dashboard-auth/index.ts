@@ -453,7 +453,7 @@ Deno.serve(async (req: Request) => {
       serviceKey,
     );
     if (!settings[0]) return json(503, { error: "dashboard_unavailable" }, origin);
-    return json(200, { client, settings: settings[0], ...(action === "complete_signup" ? { signup_completed: true } : {}) });
+    return json(200, { client, settings: settings[0], ...(action === "complete_signup" ? { signup_completed: true } : {}) }, origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
     const status = code === "email_verification_required" ? 403
