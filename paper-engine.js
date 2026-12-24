@@ -142,6 +142,7 @@
   const sequence=analyseSequence(series,series[0].time);
   for(const analysis of sequence){
    const bar=analysis.bar,barTime=Number(bar.time);
+   let closedThisBar=false;
    if(position&&barTime>position.openedBar){
     let exit=null,reason='';
     if(position.side==='BUY'){
@@ -156,10 +157,11 @@
      const net=netPnl(position.side,position.entry,fill,position.qty,feeRate);
      realized+=net;
      trades.push({side:position.side,entry:position.entry,exit:fill,qty:position.qty,net,reason,openedBar:position.openedBar,closedBar:barTime});
-     position=null;
+     position=null;closedThisBar=true;
     }
    }
-   if(!position&&analysis.side!=='HOLD'){
+   // OHLC cannot order an exit and a fresh entry on the same candle; wait for the next close.
+   if(!closedThisBar&&!position&&analysis.side!=='HOLD'){
     const equity=sizingEquity(startingCapital,realized);
     const stopDistance=Math.max(Number(analysis.atr)*stopAtrMultiple,Number(analysis.price)*.002);
     const entry=adverseFill(Number(analysis.price),analysis.side,'ENTRY',slippageRate);
