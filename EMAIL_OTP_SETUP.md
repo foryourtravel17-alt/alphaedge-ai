@@ -1,6 +1,6 @@
 # AlphaEdge email OTP setup
 
-The Render preview uses Supabase passwordless email OTP. Clients choose their own email address; AlphaEdge does not assign their password.
+The Render preview uses Supabase passwordless email OTP. Clients must enter their full name, mobile number, and email address; AlphaEdge does not assign their password.
 
 ## 1. Configure email delivery before editing templates
 
