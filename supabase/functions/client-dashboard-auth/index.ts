@@ -89,7 +89,7 @@ function validClientName(value: unknown): value is string {
 }
 function validPhone(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 20 || !/^[0-9+() .-]+$/.test(value)) return false;
-  const digits = value.replace(/\D/g, "");
+  const digits = value.replace(/[^0-9]/g, "");
   return digits.length >= 10 && digits.length <= 15;
 }
 type Profile = { role: string; client_id: string | null };
