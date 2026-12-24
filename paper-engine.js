@@ -7,7 +7,7 @@
   return Number(reference)*(1+(adverse?1:-1)*Number(slippageRate));
  }
  function positionRisk(entry,stop,qty,feeRate=0,slippageRate=0){
-  if(![entry,stop,qty,feeRate,slippageRate].every(finite)||entry<=0||stop<=0||qty<0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1)return 0;
+  if(![entry,stop,qty,feeRate,slippageRate].every(finite)||entry<=0||stop<=0||qty<0||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1)return Infinity;
   return (Math.abs(entry-stop)+entry*(2*feeRate+2*slippageRate))*qty;
  }
  function sizeQuantity(equity,riskFraction,entry,stopDistance,feeRate,slippageRate,currentExposure=0,currentRisk=0,maxPortfolioRiskFraction=0.01){
