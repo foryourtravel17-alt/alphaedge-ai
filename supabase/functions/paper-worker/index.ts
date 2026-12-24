@@ -18,15 +18,9 @@ function eventKey(userId:string,symbol:string,timeframe:string,barTime:number,ev
 function fill(price:number,side:"BUY"|"SELL",entry:boolean){return price*(1+(((side==="BUY")===entry)?1:-1)*SLIPPAGE);}
 function pnl(side:"BUY"|"SELL",entry:number,exit:number,qty:number){return (side==="BUY"?exit-entry:entry-exit)*qty-(entry+exit)*qty*FEE;}
 function valid(b:Bar){return [b.time,b.open,b.high,b.low,b.close,b.volume].every(finite)&&b.time>0&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);}
-async function getBars(symbol:string):Promise<Bar[]>{
- const crypto=symbol==="BTCUSDT"||symbol==="ETHUSDT";
- const url=crypto?"https://data-api.binance.vision/api/v3/klines?symbol="+symbol+"&interval=1h&limit=120":"https://query1.finance.yahoo.com/v8/finance/chart/"+(symbol==="NIFTY"?"%5ENSEI":"%5ENSEBANK")+"?interval=60m&range=1mo";
- const r=await fetch(url,{signal:AbortSignal.timeout(8000),headers:{accept:"application/json"}});if(!r.ok)throw new Error("market_data_unavailable");const raw=await r.json();
- let rows:Bar[];
- if(crypto)rows=raw.map((x:number[])=>({time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4],volume:+x[5]}));
- else{const q=raw?.chart?.result?.[0];if(!q?.timestamp||!q?.indicators?.quote?.[0])throw new Error("market_data_unavailable");const z=q.indicators.quote[0];rows=q.timestamp.map((t:number,i:number)=>({time:t,open:z.open[i],high:z.high[i],low:z.low[i],close:z.close[i],volume:z.volume[i]??0}));}
- const now=Math.floor(Date.now()/1000);const byTime=new Map<number,Bar>();for(const b of rows){if(!valid(b))continue;const prior=byTime.get(b.time);if(prior){const identical=prior.open===b.open&&prior.high===b.high&&prior.low===b.low&&prior.close===b.close&&prior.volume===b.volume;if(!identical)throw new Error("conflicting_candles_same_timestamp_"+b.time);continue;}byTime.set(b.time,b);}const done=[...byTime.values()].filter(b=>b.time+TF_SECONDS<=now&&now-(b.time+TF_SECONDS)<=MAX_BAR_AGE_SECONDS).sort((a,b)=>a.time-b.time);
- if(done.length<25)throw new Error("insufficient_completed_market_bars");return done.slice(-120);
+async function getBars(_symbol:string):Promise<Bar[]>{
+ // Deliberately no market-data adapter is installed. Keep this fail-closed even if the top-level gate is changed accidentally.
+ throw new Error("market_data_not_approved");
 }
 async function isDesignatedOwner(userId:string):Promise<boolean>{
  try{
