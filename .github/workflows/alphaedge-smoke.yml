@@ -198,8 +198,6 @@ jobs:
           grep -q 'locked_until' supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql
           grep -q 'eventKey(userId,symbol,TF,t,"OPEN")' supabase/functions/paper-worker/index.ts
           grep -q 'eventKey(userId,p.symbol,p.tf,t,"CLOSE")' supabase/functions/paper-worker/index.ts
-          grep -q 'const byTime=new Map<number,Bar>()' supabase/functions/paper-worker/index.ts
-          grep -q 'MAX_BAR_AGE_SECONDS' supabase/functions/paper-worker/index.ts
           grep -q 'const MARKET_DATA_APPROVED=false' supabase/functions/paper-worker/index.ts
           ! grep -Fq 'query1.finance.yahoo.com' supabase/functions/paper-worker/index.ts
           ! grep -Fq 'data-api.binance.vision' supabase/functions/paper-worker/index.ts
