@@ -169,7 +169,8 @@ test('investor dashboard isolates candle and signal caches by symbol and timefra
  const fs=require('node:fs');
  const app=fs.readFileSync(require('node:path').join(__dirname,'../investor-demo.js'),'utf8');
  assert.match(app,/const timeframe=state\.tf/);
- assert.match(app,/state\.bars\[result\.market\.symbol\+':'\+timeframe\]/);
+ assert.match(app,/const dataKey=result\.market\.symbol\+':'\+timeframe/);
+ assert.match(app,/state\.bars\[dataKey\]=completed/);
  assert.match(app,/state\.bars\[state\.symbol\+':'\+state\.tf\]/);
  assert.match(app,/state\.signals\[m\.symbol\+':'\+state\.tf\]/);
  assert.match(app,/function processMarket\(symbol,bars,timeframe=state\.tf\)/);
