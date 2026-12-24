@@ -354,7 +354,7 @@ This is a technical handover of the current implementation, not a claim that the
 - Latest checked commit: `dc8d3487ec195c96c170675ea54c9d648b1f3768`.
 - GitHub Actions on this exact commit: AlphaEdge static smoke and paper-engine tests passed; Render static bundle smoke passed; Deno type-check plus PostgreSQL 17 migration/RPC/RLS integration tests passed.
 - Vercel still reports `build-rate-limit`; no Vercel deployment is confirmed.
-- Production remains unchanged: the hourly cron is inactive; the deployed worker remains version 2; production RPCs still use the older permissive event-validation definitions; production migration history does not include the staged `20261224130000` or `20261224150000` migrations.
+- Production remains unchanged: the hourly cron is inactive; the deployed worker remains version 2; production RPCs still use the older permissive event-validation definitions; production migration history does not include the staged owner-only `20261224150000` migration.
 - The owner-only RLS migration would revoke current client/investor/demo access to paper-account snapshots. It remains staged pending explicit product-scope approval. Multi-user paper execution remains blocked by the absence of an approved data provider at the ₹0/month budget.
 
 
