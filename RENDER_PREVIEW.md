@@ -14,16 +14,22 @@ The build script intentionally publishes only the browser-facing HTML, CSS, Java
 
 The charts and replay labs read the committed fixture JSON directly. They do not call `/api/bars`, so the Render static preview does not publish a fake or nonfunctional API route.
 
-## Supabase origin integration
+## Supabase authentication for the Render preview
 
-The Supabase `client-dashboard` Edge Function CORS allowlist now includes:
+The Render preview now uses separate Supabase Auth email/password accounts for clients and investors. The old private-link endpoint is intentionally preserved for the existing Vercel production site.
 
-- Existing Vercel production origin: `https://alphaedge-ai-chi.vercel.app`
-- Render preview origin: `https://alphaedge-ai-preview-3ifg.onrender.com`
-- Existing localhost development origins.
+- `admin-client-account` Edge Function v1: verifies the signed-in administrator session and `ae_profiles.role = 'admin'`, checks the selected client record, creates the Auth user, and links it to `ae_profiles.role = 'client'` / `client_id`.
+- `client-dashboard-auth` Edge Function v1: verifies the user's Supabase Auth session, resolves the linked client record from `ae_profiles`, and handles dashboard, payment-claim, and request-history actions without accepting URL tokens.
+- Legacy `client-dashboard` Edge Function v12 remains unchanged and continues to serve the old Vercel private-link frontend until a separate production migration is approved.
 
-The updated function is deployed as version 12. It preserves its existing private-link validation and request/payment handling. No database schema, RLS policy, Auth setting, paper-worker code, provider configuration, or cron schedule was changed in this CORS update.
+Both new functions allow the existing Vercel and Render preview origins plus localhost. The browser sends the user's Supabase access token; service keys remain inside Edge Function runtime only.
 
-Supabase Auth redirect settings were not changed. Any email/password-reset flow that redirects back to the Render hostname may still require that hostname to be added to the project's Auth redirect URL allowlist.
+On Render, open `/a-x7k2`, sign in as the designated admin, create/select a client record, set its status to ACTIVE and grant access, then set a client email and unique password in the CLIENT / INVESTOR LOGIN section and choose CREATE CLIENT LOGIN. Clients sign in at `/d` using those credentials. The admin password must never be shared.
 
-The existing Vercel production site remains unchanged.
+Turnstile is included on the Render admin and client login screens. The configured Cloudflare Turnstile widget must authorize the Render hostname `alphaedge-ai-preview-3ifg.onrender.com`; if the challenge does not render, add that hostname to the widget's allowed hostnames in Cloudflare.
+
+No database schema, RLS policy, client record, paper-worker code, provider configuration, or cron schedule was changed by this account-login implementation. No test client user has been created yet; that needs the target client's email and an active client record.
+
+Supabase Auth redirect settings were not changed. They are not needed for ordinary password sign-in; password-reset email redirects may still require the Render hostname in the project's Auth redirect URL allowlist.
+
+The existing Vercel production site and its legacy client-link flow remain unchanged.
