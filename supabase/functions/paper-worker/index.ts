@@ -64,9 +64,11 @@ function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string)
    const startingCapital=s.startingCapital,realized=s.realized??0;
    const equity=Number.isFinite(startingCapital)&&Number.isFinite(realized)&&startingCapital>0?Math.max(0,startingCapital+realized):0;
    const currentExposure=s.positions.reduce((sum:number,p:any)=>sum+Math.max(0,Number(p.qty)||0)*Math.max(0,Number(p.entry)||0),0);
+   const currentRisk=s.positions.reduce((sum:number,p:any)=>sum+(Math.abs(Number(p.entry)-Number(p.stop))+Math.max(0,Number(p.entry))*(2*FEE+2*SLIPPAGE))*Math.max(0,Number(p.qty)||0),0);
    const distance=Math.max(a.atr*1.5,a.price*.002),entry=fill(a.price,a.side,true);
    const perUnitRisk=distance+entry*(2*FEE+2*SLIPPAGE);
-   const riskQty=perUnitRisk>0?(equity*RISK)/perUnitRisk:0;
+   const riskBudget=Math.min(equity*RISK,Math.max(0,equity*.01-currentRisk));
+   const riskQty=perUnitRisk>0?riskBudget/perUnitRisk:0;
    const cashQty=entry>0?Math.max(0,equity-currentExposure)/entry:0;
    const qty=Math.max(0,Math.min(riskQty,cashQty));
    if(Number.isFinite(qty)&&qty>0){const stop=a.side==="BUY"?entry-distance:entry+distance,target=a.side==="BUY"?entry+distance*2:entry-distance*2;
