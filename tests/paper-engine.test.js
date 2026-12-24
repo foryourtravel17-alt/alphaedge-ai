@@ -329,3 +329,14 @@ test('synthetic replay waits until the next candle after an exit before re-entry
  assert.equal(replay.trades[1].openedBar,bars[26].time);
  assert.equal(replay.trades[1].closedBar,bars[27].time);
 });
+
+
+test('synthetic replay rejects malformed, duplicate, and out-of-order histories without silently repairing them',()=>{
+ const bars=Array.from({length:30},(_,i)=>({time:1702000000+i*60,open:100,high:102,low:98,close:101,volume:10}));
+ const malformed=bars.map(x=>({...x}));malformed[12]={...malformed[12],close:NaN};
+ assert.throws(()=>engine.simulateReplay(malformed),/Invalid execution candle/);
+ const duplicate=bars.map(x=>({...x}));duplicate[12]={...duplicate[12],time:duplicate[11].time};
+ assert.throws(()=>engine.simulateReplay(duplicate),/unique and strictly chronological/);
+ const reordered=bars.map(x=>({...x}));[reordered[12],reordered[13]]=[reordered[13],reordered[12]];
+ assert.throws(()=>engine.simulateReplay(reordered),/unique and strictly chronological/);
+});
