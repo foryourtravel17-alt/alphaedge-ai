@@ -356,3 +356,14 @@ This is a technical handover of the current implementation, not a claim that the
 - Vercel still reports `build-rate-limit`; no Vercel deployment is confirmed.
 - Production remains unchanged: the hourly cron is inactive; the deployed worker remains version 2; production RPCs still use the older permissive event-validation definitions; production migration history does not include the staged `20261224130000` or `20261224150000` migrations.
 - The owner-only RLS migration would revoke current client/investor/demo access to paper-account snapshots. It remains staged pending explicit product-scope approval. Multi-user paper execution remains blocked by the absence of an approved data provider at the ₹0/month budget.
+
+
+## 25. Production worker containment and RPC hardening — 24 December 2026
+
+- Applied Supabase migration `20261224054613_harden_paper_worker_ledger_events` to production after the exact staged SQL and Deno source passed the PostgreSQL 17 integration workflow.
+- Verified the production worker claim/commit/release RPC definitions now reject null/out-of-range leases, malformed state and events, oversized payloads, invalid timestamps, stale account versions, and event batches over 200; event writes remain unique by (user_id,event_key).
+- Deployed `paper-worker` Edge Function version 3 from the Deno-checked branch source. It now checks the exact designated owner and has a hard `MARKET_DATA_APPROVED=false` gate that returns HTTP 503 before any database or provider request.
+- Verified after deployment: Edge Function is ACTIVE version 3; `alphaedge-paper-worker-hourly` remains inactive; production account RLS policies are unchanged and still include the existing client/investor/admin paths.
+- This is a safety containment deployment, not activation of scheduled paper trading. No account snapshots or trade-event rows were modified, no worker run was initiated, and no scheduler was enabled.
+- The owner-only account RLS migration remains unapplied because it would remove client/investor/demo paper-account access. Do not apply until the owner confirms the intended account-access model.
+- Production market-data approval remains closed. Multi-user paper execution is not available until a lawful provider with redistribution/simulation rights, freshness, reliability and cost is approved. Vercel build-rate limit and final hosted browser acceptance remain outstanding.
