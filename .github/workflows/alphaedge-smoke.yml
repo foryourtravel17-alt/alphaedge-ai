@@ -201,9 +201,11 @@ jobs:
           grep -q 'const byTime=new Map<number,Bar>()' supabase/functions/paper-worker/index.ts
           grep -q 'MAX_BAR_AGE_SECONDS' supabase/functions/paper-worker/index.ts
           grep -q 'const MARKET_DATA_APPROVED=false' supabase/functions/paper-worker/index.ts
-          ! grep -Eq 'query1\\.finance\\.yahoo\\.com|data-api\\.binance\\.vision|api\\.binance\\.com' supabase/functions/paper-worker/index.ts
-          grep -q 'throw new Error("market_data_not_approved")' supabase/functions/paper-worker/index.ts
-          grep -q 'if(!MARKET_DATA_APPROVED)return reply(503' supabase/functions/paper-worker/index.ts
+          ! grep -Fq 'query1.finance.yahoo.com' supabase/functions/paper-worker/index.ts
+          ! grep -Fq 'data-api.binance.vision' supabase/functions/paper-worker/index.ts
+          ! grep -Fq 'api.binance.com' supabase/functions/paper-worker/index.ts
+          grep -Fq 'throw new Error("market_data_not_approved")' supabase/functions/paper-worker/index.ts
+          grep -Fq 'if(!MARKET_DATA_APPROVED)return reply(503' supabase/functions/paper-worker/index.ts
           grep -q 'const startingCapital=s.startingCapital,realized=s.realized??0' supabase/functions/paper-worker/index.ts
           grep -q 'sizingEquity(state.data.startingCapital,state.data.realized)' investor-demo.js
           grep -q 'grant execute on function public.ae_paper_worker_commit' supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql
