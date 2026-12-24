@@ -203,12 +203,16 @@ test('worker commit RPC bounds and validates every ledger event before insertion
  const fs=require('node:fs');
  const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224130000_add_paper_worker_ledger.sql'),'utf8');
  for(const rule of [
+  "p_lease_seconds is null or p_lease_seconds<15 or p_lease_seconds>300",
+  "p_lock_token is null or p_user_id is null",
+  "pg_column_size(p_events)>524288",
   "jsonb_array_length(p_events)>200",
   "length(e->>'event_key')>256",
   "jsonb_typeof(e->'event_type') is distinct from 'string'",
   "jsonb_typeof(e->'symbol') is distinct from 'string'",
   "jsonb_typeof(e->'timeframe') is distinct from 'string'",
   "jsonb_typeof(e->'payload') is distinct from 'object'",
+  "(e->>'bar_time')::numeric>9223372036854775807",
   "raise exception 'invalid_paper_event'"
  ]) assert.ok(sql.includes(rule),'missing SQL guard: '+rule);
 });
