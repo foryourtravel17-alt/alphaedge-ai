@@ -104,7 +104,7 @@ Deno.serve(async(req:Request)=>{
     if(ok===true)processed++;else skipped++;
    }catch(e){errors++;console.error("paper_account_worker_error",a.user_id,String(e));}
   }
-  return reply(200,{ok:true,processed,skipped,errors,mode:"paper_only",market_data:"delayed_provider"});
+  return reply(200,{ok:true,processed,skipped,errors,mode:"paper_only",market_data:"unavailable_unapproved",execution_enabled:false});
  }catch(e){console.error("paper_worker_failed",String(e));return reply(500,{error:"worker_failed"});}
  finally{if(token){try{await db("rpc/ae_paper_worker_release",{method:"POST",body:JSON.stringify({p_lock_token:token})});}catch(e){console.error("worker_release_failed",String(e));}}}
 });
