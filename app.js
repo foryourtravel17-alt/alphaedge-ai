@@ -97,7 +97,7 @@ function renderCompleteSignup(error = '') {
   app.innerHTML =
     '<section class="panel login-card"><div class="eyebrow">EMAIL VERIFIED</div>' +
     '<h1 class="client-name">Complete your client profile</h1>' +
-    '<p class="muted small">Your email is verified. Add your name so AlphaEdge can create your client record.</p>' +
+    '<p class="muted small">Your email is verified. Confirm your full name and add your required mobile number to finish your client profile.</p>' +
     '<form id="completeSignupForm">' +
     '<div class="field"><label for="completeSignupName">Full name</label><input id="completeSignupName" type="text" minlength="2" maxlength="80" required placeholder="Your full name" value="' + esc(pendingSignup?.name || '') + '"></div>' +
     '<div class="field"><label for="completeSignupPhone">Mobile number</label><input id="completeSignupPhone" type="tel" inputmode="tel" minlength="10" maxlength="20" pattern="[+]?[0-9][0-9 ()-]{8,18}" required placeholder="10-digit mobile number" value="' + esc(pendingSignup?.phone || '') + '"></div>' +
@@ -765,6 +765,12 @@ async function loadClient() {
       phone: client.phone || ''
     };
     if (logout) logout.classList.remove('hidden');
+    // A verified account created before mobile became mandatory must complete
+    // its missing phone details before the pending-account screen is shown.
+    if (!String(client.phone || '').trim()) {
+      renderCompleteSignup();
+      return;
+    }
     const localClaim = localPayment(client);
     if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref && client.payment_claimed_at) {
       renderVerification(client, localClaim, Number(localClaim.amount) || 0);
