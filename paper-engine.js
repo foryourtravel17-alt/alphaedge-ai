@@ -100,6 +100,28 @@
   if(!finite(startingCapital)||!finite(realizedPnl)||startingCapital<=0)return 0;
   return Math.max(0,startingCapital+realizedPnl);
  }
+ function portfolioOpenRisk(positions,feeRate=0,slippageRate=0){
+  if(!Array.isArray(positions)||!finite(feeRate)||!finite(slippageRate)||feeRate<0||slippageRate<0||feeRate>=1||slippageRate>=1)return Infinity;
+  let total=0;
+  for(const p of positions){
+   const tf=p&&(p.tf||p.timeframe);
+   if(!p||typeof p!=='object'||!['BUY','SELL'].includes(p.side)||typeof p.symbol!=='string'||!p.symbol||typeof tf!=='string'||!tf||!finite(p.entry)||!finite(p.stop)||!finite(p.qty)||p.entry<=0||p.stop<=0||p.qty<=0||(p.side==='BUY'&&p.stop>=p.entry)||(p.side==='SELL'&&p.stop<=p.entry))return Infinity;
+   const risk=positionRisk(p.entry,p.stop,p.qty,feeRate,slippageRate);
+   if(!finite(risk))return Infinity;
+   total+=risk;if(!finite(total))return Infinity;
+  }
+  return total;
+ }
+ function portfolioOpenExposure(positions){
+  if(!Array.isArray(positions))return Infinity;
+  let total=0;
+  for(const p of positions){
+   const tf=p&&(p.tf||p.timeframe);
+   if(!p||typeof p!=='object'||!['BUY','SELL'].includes(p.side)||typeof p.symbol!=='string'||!p.symbol||typeof tf!=='string'||!tf||!finite(p.entry)||!finite(p.qty)||p.entry<=0||p.qty<=0)return Infinity;
+   total+=p.entry*p.qty;if(!finite(total))return Infinity;
+  }
+  return total;
+ }
 
  function simulateReplay(bars){
   const series=normalizeBars(bars);
@@ -196,5 +218,5 @@
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,positionRisk,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
+ return Object.freeze({adverseFill,sizeQuantity,positionRisk,sizingEquity,portfolioOpenRisk,portfolioOpenExposure,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,checkpointCovered,eventKey,positionKey,isOwnerAccount});
 });
