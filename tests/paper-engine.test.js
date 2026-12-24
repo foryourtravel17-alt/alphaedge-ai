@@ -102,6 +102,10 @@ test('aggregate open risk caps new paper entries at one percent of virtual equit
  assert.ok(used+secondRisk<=equity*.01+1e-8);
  assert.equal(engine.sizeQuantity(equity,.005,entry,stopDistance,fee,slippage,0,equity*.01,.01),0);
 });
+test('malformed open positions poison aggregate risk instead of understating it',()=>{
+ assert.equal(engine.positionRisk(NaN,9,1,.0005,.0005),Infinity);
+ assert.equal(engine.sizeQuantity(1000,.005,10,1,.0005,.0005,0,Infinity,.01),0);
+});
 test('invalid aggregate risk inputs fail closed',()=>{
  assert.equal(engine.sizeQuantity(1000,.005,10,1,.0005,.0005,0,-1,.01),0);
  assert.equal(engine.sizeQuantity(1000,.005,10,1,.0005,.0005,0,0,.5),0);
