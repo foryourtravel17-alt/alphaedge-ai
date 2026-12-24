@@ -138,3 +138,29 @@ test('staged server worker is fail-closed and restricted to the designated owner
  assert.match(worker,/profile\.role!=="admin"\|\|profile\.client_id!==null\|\|a\.client_id!==null/);
  assert.doesNotMatch(worker,/\["admin","client","investor"\]\.includes\(profile\.role\)/);
 });
+
+test('intrabar ambiguity resolves to stop first for BUY when both stop and target are touched',()=>{
+ const bar={time:10,open:100,high:106,low:94,close:101,volume:10};
+ assert.deepEqual(engine.resolveIntrabarExit('BUY',bar,95,105),{price:95,reason:'STOP LOSS'});
+});
+test('intrabar ambiguity resolves to stop first for SELL when both stop and target are touched',()=>{
+ const bar={time:10,open:100,high:106,low:94,close:99,volume:10};
+ assert.deepEqual(engine.resolveIntrabarExit('SELL',bar,105,95),{price:105,reason:'STOP LOSS'});
+});
+test('intrabar resolver reports target-only touches and no-touch bars',()=>{
+ const targetBar={time:11,open:100,high:106,low:99,close:104,volume:10};
+ const quietBar={time:12,open:100,high:102,low:98,close:101,volume:10};
+ assert.deepEqual(engine.resolveIntrabarExit('BUY',targetBar,95,105),{price:105,reason:'TARGET'});
+ assert.equal(engine.resolveIntrabarExit('BUY',quietBar,95,105),null);
+});
+test('intrabar resolver rejects invalid stop/target ordering and malformed bars',()=>{
+ const bar={time:10,open:100,high:106,low:94,close:101,volume:10};
+ assert.throws(()=>engine.resolveIntrabarExit('BUY',bar,105,95),/Invalid intrabar exit inputs/);
+ assert.throws(()=>engine.resolveIntrabarExit('SELL',{...bar,high:NaN},105,95),/Invalid intrabar exit inputs/);
+});
+test('server worker retains stop-first ordering when OHLC touches both exit levels',()=>{
+ const fs=require('node:fs');
+ const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
+ assert.match(worker,/if\(b\.low<=p\.stop\)\{exit=p\.stop;reason="STOP LOSS";\}else if\(b\.high>=p\.target\)/);
+ assert.match(worker,/if\(b\.high>=p\.stop\)\{exit=p\.stop;reason="STOP LOSS";\}else if\(b\.low<=p\.target\)/);
+});
