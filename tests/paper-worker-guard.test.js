@@ -34,3 +34,9 @@ test("worker rejects unfinished, stale, duplicate and unordered candles before c
  assert.match(worker,/invalid_market_history_order_or_duplicate/);
  assert.match(worker,/bars=validateClosedBars\(bars,Date\.now\(\)\/1000\)/);
 });
+
+test('worker response never labels unavailable data as a delayed provider feed', () => {
+  assert.ok(worker.includes('market_data:"unavailable_unapproved"'));
+  assert.ok(worker.includes('execution_enabled:false'));
+  assert.equal(worker.includes('market_data:"delayed_provider"'), false);
+});
