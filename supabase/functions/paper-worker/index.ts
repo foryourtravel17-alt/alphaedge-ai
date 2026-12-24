@@ -18,6 +18,18 @@ function eventKey(userId:string,symbol:string,timeframe:string,barTime:number,ev
 function fill(price:number,side:"BUY"|"SELL",entry:boolean){return price*(1+(((side==="BUY")===entry)?1:-1)*SLIPPAGE);}
 function pnl(side:"BUY"|"SELL",entry:number,exit:number,qty:number){return (side==="BUY"?exit-entry:entry-exit)*qty-(entry+exit)*qty*FEE;}
 function valid(b:Bar){return [b.time,b.open,b.high,b.low,b.close,b.volume].every(finite)&&b.time>0&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);}
+function validateClosedBars(input:Bar[],nowSeconds:number):Bar[]{
+ if(!Array.isArray(input)||input.length<25||!finite(nowSeconds))throw new Error("invalid_market_history");
+ const seen=new Set<number>();let previous=0;
+ for(const bar of input){
+  if(!valid(bar)||seen.has(bar.time)||bar.time<=previous)throw new Error("invalid_market_history_order_or_duplicate");
+  if(bar.time+TF_SECONDS>nowSeconds)throw new Error("unfinished_candle");
+  seen.add(bar.time);previous=bar.time;
+ }
+ const latest=input[input.length-1];
+ if(nowSeconds-(latest.time+TF_SECONDS)>MAX_BAR_AGE_SECONDS)throw new Error("stale_market_history");
+ return input;
+}
 async function getBars(_symbol:string):Promise<Bar[]>{
  // Deliberately no market-data adapter is installed. Keep this fail-closed even if the top-level gate is changed accidentally.
  throw new Error("market_data_not_approved");
@@ -36,6 +48,7 @@ async function isDesignatedOwner(userId:string):Promise<boolean>{
 async function db(path:string,init:RequestInit={}){const r=await fetch(PROJECT_URL+"/rest/v1/"+path,{...init,headers:{apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,"content-type":"application/json",...(init.headers||{})},cache:"no-store"});if(!r.ok)throw new Error("database_request_failed_"+r.status);return r.status===204?null:r.json();}
 function closePos(s:any,p:any,price:number,reason:string,t:number,events:EventRow[],userId:string){const exit=fill(price,p.side,false),net=pnl(p.side,p.entry,exit,p.qty);s.realized=Number(s.realized||0)+net;const trade={id:p.id,symbol:p.symbol,side:p.side,entry:p.entry,exit,net,reason,openedAt:p.openedAt,closedAt:Date.now(),barTime:t};s.history.unshift(trade);s.history=s.history.slice(0,100);events.push({event_key:eventKey(userId,p.symbol,p.tf,t,"CLOSE"),event_type:"CLOSE",symbol:p.symbol,timeframe:p.tf,bar_time:t,payload:trade});s.positions=s.positions.filter((x:any)=>x.id!==p.id);}
 function process(s:any,symbol:string,bars:Bar[],events:EventRow[],userId:string){
+ bars=validateClosedBars(bars,Date.now()/1000);
  const key=symbol+":"+TF,last=Number(s.lastBar?.[key]||0);
  if(last>0&&!bars.some(b=>b.time===last))throw new Error("checkpoint_outside_market_window_"+key);
  const seq=last===0?[analyse(bars)]:bars.map((b,i)=>({b,i})).filter(x=>x.b.time>last).map(x=>analyse(bars.slice(0,x.i+1)));
