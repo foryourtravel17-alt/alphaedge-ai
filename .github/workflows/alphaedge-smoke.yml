@@ -236,7 +236,7 @@ jobs:
           grep -q "symbol+':'+timeframe" investor-demo.js
           grep -q 'tf:timeframe' investor-demo.js
           grep -q 'x.tf===timeframe' investor-demo.js
-          grep -q "TF_SECONDS[timeframe]" investor-demo.js
+          grep -q 'TF_SECONDS\[timeframe\]' investor-demo.js
           grep -q 'Insufficient completed candles' investor-demo.js
           grep -q 'state.bars\[dataKey\]=completed' investor-demo.js
           grep -q 'state.bars\[state.symbol+.*state.tf' investor-demo.js
