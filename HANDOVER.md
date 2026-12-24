@@ -345,3 +345,14 @@ This is a technical handover of the current implementation, not a claim that the
 - Production worker RPCs are still the older, less strict definitions; the deployed Edge Function is version 2 and lacks the staged designated-owner and market-data fail-closed guards.
 - The owner-only RLS migration is a breaking access change: it removes client/investor/demo access to paper-account snapshots. Do not apply it until the owner explicitly confirms that client/investor paper accounts should remain disabled.
 - Market data remains unapproved for multi-user paper execution at the ₹0/month budget. `MARKET_DATA_APPROVED=false`; no scheduler activation or real-money execution is permitted.
+
+
+## 24. Worker migration and Deno verification — latest CI pass, 24 December 2026
+
+- Added strict Deno type-checking for `supabase/functions/paper-worker/index.ts`. The check exposed three compile-time issues (implicit reduce callback types and an overly broad signal-side type); all were corrected with explicit types.
+- The staged worker ledger migration now drops/recreates the existing `ae_paper_trade_events_owner_read` policy before recreating it. The PostgreSQL harness starts with the existing production-style lock/event tables and policy to verify the upgrade path.
+- Latest checked commit: `dc8d3487ec195c96c170675ea54c9d648b1f3768`.
+- GitHub Actions on this exact commit: AlphaEdge static smoke and paper-engine tests passed; Render static bundle smoke passed; Deno type-check plus PostgreSQL 17 migration/RPC/RLS integration tests passed.
+- Vercel still reports `build-rate-limit`; no Vercel deployment is confirmed.
+- Production remains unchanged: the hourly cron is inactive; the deployed worker remains version 2; production RPCs still use the older permissive event-validation definitions; production migration history does not include the staged `20261224130000` or `20261224150000` migrations.
+- The owner-only RLS migration would revoke current client/investor/demo access to paper-account snapshots. It remains staged pending explicit product-scope approval. Multi-user paper execution remains blocked by the absence of an approved data provider at the ₹0/month budget.
