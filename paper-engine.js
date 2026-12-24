@@ -169,9 +169,21 @@
   if(typeof symbol!=='string'||!symbol||typeof timeframe!=='string'||!timeframe)throw new Error('Invalid position identity');
   return symbol+':'+timeframe;
  }
+ function resolveIntrabarExit(side,bar,stop,target){
+  if(!['BUY','SELL'].includes(side)||!validBar(bar)||!finite(stop)||!finite(target)||stop<=0||target<=0||(side==='BUY'&&stop>=target)||(side==='SELL'&&stop<=target))throw new Error('Invalid intrabar exit inputs');
+  // OHLC bars do not reveal event order. If both levels are touched, assume the adverse stop filled first.
+  if(side==='BUY'){
+   if(bar.low<=stop)return {price:stop,reason:'STOP LOSS'};
+   if(bar.high>=target)return {price:target,reason:'TARGET'};
+  }else{
+   if(bar.high>=stop)return {price:stop,reason:'STOP LOSS'};
+   if(bar.low<=target)return {price:target,reason:'TARGET'};
+  }
+  return null;
+ }
  function netPnl(side,entry,exit,qty,feeRate){
   if(!['BUY','SELL'].includes(side)||![entry,exit,qty,feeRate].every(finite)||entry<=0||exit<=0||qty<0||feeRate<0)throw new Error('Invalid P&L inputs');
   return (side==='BUY'?exit-entry:entry-exit)*qty-(entry+exit)*qty*feeRate;
  }
- return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,validBar,normalizeBars,isTradeableData,eventKey,positionKey,isOwnerAccount});
+ return Object.freeze({adverseFill,sizeQuantity,sizingEquity,netPnl,ema,rsi,atr,analyse,analyseSequence,simulateReplay,resolveIntrabarExit,validBar,normalizeBars,isTradeableData,eventKey,positionKey,isOwnerAccount});
 });
