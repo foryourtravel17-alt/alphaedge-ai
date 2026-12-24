@@ -131,11 +131,12 @@ test('synthetic replay rejects insufficient and malformed candle histories',()=>
  assert.throws(()=>engine.simulateReplay(null));
 });
 
-test('server worker rejects conflicting duplicate provider candles',()=>{
+test('server worker has no dormant external candle fetcher while market data is unapproved',()=>{
  const fs=require('node:fs');
  const worker=fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/paper-worker/index.ts'),'utf8');
- assert.match(worker,/conflicting_candles_same_timestamp_/);
- assert.match(worker,/prior\.open===b\.open&&prior\.high===b\.high&&prior\.low===b\.low&&prior\.close===b\.close&&prior\.volume===b\.volume/);
+ assert.match(worker,/const MARKET_DATA_APPROVED=false/);
+ assert.doesNotMatch(worker,/query1\\.finance\\.yahoo\\.com|data-api\\.binance\\.vision|api\\.binance\\.com/);
+ assert.match(worker,/throw new Error\\("market_data_not_approved"\\)/);
 });
 
 test('staged server worker is fail-closed and restricted to the designated owner account',()=>{
