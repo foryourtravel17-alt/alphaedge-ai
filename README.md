@@ -5,13 +5,13 @@ AlphaEdge AI is a mobile-first client dashboard and admin console built with pla
 
 ## Production components
 
-- `index.html` + `app.js`: Render preview client dashboard UI. It uses Supabase Auth email/password and the `client-dashboard-auth` Edge Function; the existing Vercel production build retains its legacy link flow until a separate migration is approved.
+- `index.html` + `app.js`: Render preview client dashboard UI. It uses Cloudflare Turnstile + Supabase email OTP and the `client-dashboard-auth` Edge Function; the existing Vercel production build retains its legacy link flow until a separate migration is approved.
 - `admin.html`: Supabase Auth admin sign-in, client management, payment settings and client request review console.
 - `style.css`: responsive dark trading-terminal interface.
 - `supabase/migrations/`: database schema, role policies, token hashes, and seed records.
 - `supabase/functions/client-dashboard/index.ts`: legacy Vercel private-link validation and dashboard/payment/request actions.
-- `supabase/functions/client-dashboard-auth/index.ts`: Render preview JWT-authenticated client dashboard, payment-claim, and request actions.
-- `supabase/functions/admin-client-account/index.ts`: admin-only Auth account provisioning and profile-to-client mapping. Server keys are read only inside Edge Function runtimes.
+- `supabase/functions/client-dashboard-auth/index.ts`: Render preview JWT-authenticated email-OTP self-registration, dashboard, payment-claim, and request actions.
+- `supabase/functions/admin-client-account/index.ts`: older admin-only password provisioning function (not used by the current Render UI). Server keys are read only inside Edge Function runtimes.
 - `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status, and authenticated clients can view their own request history.
 - `.github/workflows/alphaedge-smoke.yml`: runs static smoke checks on pushes and pull requests, plus a daily scheduled production route check.
 - `vercel.json`: clean routes and no-store headers for live dashboard assets.
@@ -26,13 +26,15 @@ Vercel project:
 - Output directory: empty
 - Install command: empty
 
-Supabase project is separate from Bullseye Theory. The Render preview's new `client-dashboard-auth` and `admin-client-account` functions have JWT verification disabled at the gateway but validate the bearer user session and profile role themselves. The old `client-dashboard` token endpoint remains active for the existing Vercel frontend.
+Supabase project is separate from Bullseye Theory. The Render preview's `client-dashboard-auth` function has gateway JWT verification disabled but validates the bearer user session and confirmed email itself. The old `client-dashboard` token endpoint remains active for the existing Vercel frontend.
 
 ## Admin access
 
-The designated admin email is `foryourtravel17@gmail.com`. Admin sign-in uses Supabase Auth and checks the user's `ae_profiles.role = 'admin'` record. Client CRUD is protected by Postgres Row Level Security.
+The designated admin email is `foryourtravel17@gmail.com`. Admin sign-in uses Supabase Auth, Cloudflare Turnstile CAPTCHA and checks the user's `ae_profiles.role = 'admin'` record. Client CRUD is protected by Postgres Row Level Security.
 
-For the Render preview, create a client record first, set status to ACTIVE and enable dashboard access, then create its separate Supabase Auth email/password login from the admin console. The client signs in at `/d`; the server maps the verified Auth user to the matching client record through `ae_profiles`. Do not share admin credentials. The existing Vercel production frontend still uses the legacy private-link flow until its separate migration is approved.
+For the Render preview, a client self-registers at `/d` with their own email and a 6-digit OTP after Cloudflare human verification. The backend creates a `PENDING_VERIFY` client record and maps the verified Auth user through `ae_profiles`. Admin approves access by setting status to ACTIVE and enabling dashboard access. No client password or private URL is issued. The existing Vercel production frontend still uses the legacy private-link flow until its separate migration is approved.
+
+For numeric OTP delivery, both the Supabase **Confirm sign up** and **Magic link or OTP** email templates must contain `{{ .Token }}`. See `EMAIL_OTP_SETUP.md`. The Cloudflare Turnstile widget must allow the Render hostname.
 
 ## Data and performance integrity
 
