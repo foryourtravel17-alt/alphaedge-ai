@@ -216,3 +216,17 @@ test('worker commit RPC bounds and validates every ledger event before insertion
   "raise exception 'invalid_paper_event'"
  ]) assert.ok(sql.includes(rule),'missing SQL guard: '+rule);
 });
+
+
+test('worker lease and account commit are serialized with lock and version checks',()=>{
+ const fs=require('node:fs');
+ const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261224130000_add_paper_worker_ledger.sql'),'utf8');
+ for(const rule of [
+  "where id=true and (locked_until is null or locked_until<now()) returning lock_token into v_token",
+  "locked_until>now() for update",
+  "v_account.updated_at is distinct from p_expected_updated_at",
+  "unique(user_id,event_key)",
+  "on conflict(user_id,event_key) do nothing",
+  "where id=true and lock_token=p_lock_token returning true"
+ ]) assert.ok(sql.includes(rule),'missing concurrency/idempotency guard: '+rule);
+});
