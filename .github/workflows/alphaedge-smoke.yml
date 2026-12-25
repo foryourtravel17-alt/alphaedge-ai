@@ -107,6 +107,25 @@ jobs:
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
           NODE
 
+      - name: Verify investor preview static asset bundle
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('investor-preview.html', 'utf8');
+          for (const asset of ['investor-preview.html', 'investor-preview.css', 'investor-preview.js', 'paper-engine.js']) {
+            if (!fs.statSync(asset).isFile() || fs.statSync(asset).size === 0) {
+              throw new Error('Missing or empty investor preview asset: ' + asset);
+            }
+          }
+          for (const reference of ['/investor-preview.css', '/investor-preview.js', '/paper-engine.js']) {
+            if (!html.includes(reference)) throw new Error('Investor preview HTML does not reference ' + reference);
+          }
+          const routes = JSON.parse(fs.readFileSync('vercel.json', 'utf8')).rewrites || [];
+          if (!routes.some(route => route.source === '/investor-preview' && route.destination === '/investor-preview.html')) {
+            throw new Error('Investor preview clean route does not target investor-preview.html');
+          }
+          NODE
+
       - name: Check bars API and committed fallback JSON
         run: node scripts/smoke-bars.js
 
