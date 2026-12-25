@@ -87,7 +87,7 @@ The function still validates request types and amount bounds, limits request his
 
 Open https://alphaedge-ai-chi.vercel.app/a-x7k2
 
-1. Sign in using the designated admin email and the password created in Supabase Auth.
+1. Sign in using the designated admin email and the six-digit email OTP. Complete the Cloudflare Turnstile check when prompted; no admin password is used by the current console.
 2. The admin console checks the signed-in account's database role before loading management controls.
 3. Create or select a client record.
 4. Maintain the account fields (plan, status, capital, P&L, win rate, trade count and capital curve) only from records you can substantiate.
