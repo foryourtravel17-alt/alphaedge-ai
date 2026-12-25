@@ -1,0 +1,77 @@
+name: Render preview bundle smoke
+
+on:
+  push:
+    branches: [feature/paper-engine-safety-v2]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-static-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and validate the exact Render static bundle
+        run: node scripts/build-render-static.js
+      - name: Check preview frontend JavaScript syntax
+        run: |
+          node --check app.js
+          node --check charts.js
+      - name: Check admin inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.external = False
+                  self.parts = []
+                  self.blocks = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      self.inside = True
+                      self.external = any(key == "src" for key, _ in attrs)
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.inside and not self.external:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.inside:
+                      body = "".join(self.parts).strip()
+                      if body:
+                          self.blocks.append(body)
+                      self.inside = False
+          parser = Scripts()
+          parser.feed(Path("admin.html").read_text())
+          if not parser.blocks:
+              raise SystemExit("No admin inline JavaScript found")
+          Path("/tmp/alphaedge-admin.js").write_text(parser.blocks[-1])
+          PY
+          node --check /tmp/alphaedge-admin.js
+      - name: Check OTP signup and server-side approval guardrails
+        run: |
+          grep -q 'signInWithOtp' app.js
+          grep -q 'verifyOtp' app.js
+          grep -q 'captchaToken' app.js
+          grep -q "action: 'complete_signup'" app.js
+          grep -q 'Approval pending' app.js
+          grep -q 'client-dashboard-auth' app.js
+          grep -q 'email_confirmed_at' supabase/functions/client-dashboard-auth/index.ts
+          grep -q 'PENDING_VERIFY' supabase/functions/client-dashboard-auth/index.ts
+          grep -q 'ae_clients_email_lower_unique' supabase/migrations/20261224000100_add_client_signup_email.sql
+          grep -q 'SELF-SERVICE CLIENT / INVESTOR SIGNUP' admin.html
+          ! grep -q 'CREATE CLIENT LOGIN' admin.html
+          ! grep -q 'clientLoginPassword' admin.html
+

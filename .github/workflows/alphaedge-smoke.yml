@@ -33,6 +33,11 @@ jobs:
       - name: Check investor paper terminal syntax
         run: node --check investor-demo.js
 
+      - name: Check investor preview and paper engine syntax
+        run: |
+          node --check investor-preview.js
+          node --check paper-engine.js
+
       - name: Check canvas chart renderer syntax
         run: node --check charts.js
 
@@ -96,7 +101,7 @@ jobs:
           node - <<'NODE'
           const v = require('./vercel.json');
           const r = v.rewrites || [];
-          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/investor-demo']) {
+          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/investor-demo', '/investor-preview']) {
             if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
           }
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
@@ -143,7 +148,7 @@ jobs:
       - name: Check production routes are reachable
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          for path in /d /a-x7k2 /terms /app.js /style.css /investor-demo /investor-demo.js /investor-demo.css; do
+          for path in /d /a-x7k2 /terms /app.js /style.css /investor-demo /investor-demo.js /investor-demo.css /investor-preview /investor-preview.js /investor-preview.css; do
             code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app$path")
             echo "$path -> $code"
             test "$code" = "200"
@@ -151,20 +156,57 @@ jobs:
           code=$(curl -sS -L -o /tmp/alphaedge-bars.json -w '%{http_code}' --max-time 20 "https://alphaedge-ai-chi.vercel.app/api/bars?symbol=NIFTY&tf=1d")
           echo "/api/bars?symbol=NIFTY&tf=1d -> $code"
           test "$code" = "200"
-          node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/alphaedge-bars.json','utf8')); if(x.symbol!=='NIFTY'||x.tf!=='1d'||!Array.isArray(x.bars)||!['live','fallback'].includes(x.source)||x.delayed!==true||!x.bars.length) throw new Error('Bars API response shape invalid')"
+          node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/alphaedge-bars.json','utf8')); if(x.symbol!=='NIFTY'||x.tf!=='1d'||!Array.isArray(x.bars)||x.source!=='illustrative'||x.delayed!==true||x.executionEligible!==false||!x.bars.length) throw new Error('Bars API response shape or synthetic-only policy invalid')"
+          grep -q "source: 'illustrative'" api/bars.js
+          grep -q 'executionEligible: false' api/bars.js
+          ! grep -q 'query1.finance.yahoo.com' api/bars.js
+          ! grep -q 'api.binance.com' api/bars.js
+          ! grep -q "fetch('/api/bars" charts.js
+          grep -q 'isOwnerAccount(user,profile,OWNER_EMAIL)' investor-demo.js
+          ! grep -q "fetch('/api/bars" charts.js
+          grep -q "source==='illustrative'&&result.simulationEligible===true" investor-demo.js
+          ! grep -q "fetch('/api/bars" investor-demo.js
+          grep -q 'Local synthetic replay' investor-demo.js
+          grep -q 'owner-only access requires the exact designated admin identity' tests/paper-engine.test.js
+          grep -q 'synthetic fixture replay is deterministic' tests/paper-engine.test.js
+          grep -q 'function simulateReplay' paper-engine.js
+          grep -q 'function resetAndReplay' investor-demo.js
+          grep -q 'function runReplayLab' investor-demo.js
+          grep -q 'Deterministic replay lab' investor-demo.html
+          grep -q 'backupAccountBtn' investor-demo.html
+          grep -q 'simulateReplay(bars)' investor-preview.js
+          grep -q 'This page is a product-development overview' investor-preview.html
+          grep -q 'No approval, empanelment or partnership is claimed here' investor-preview.html
+          grep -q 'investor-preview' vercel.json
+          test -f supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'ae_paper_accounts_owner_read' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'ae_paper_accounts_owner_insert' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'ae_paper_accounts_owner_update' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q "foryourtravel17@gmail.com" supabase/migrations/20261224150000_owner_only_paper_accounts.sql
+          grep -q 'client_id is null' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
 
       - name: Check staged server-side paper worker guardrails
         run: |
           test -f supabase/functions/paper-worker/index.ts
-          test -f supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          test -f supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql
           grep -q 'WORKER_SECRET' supabase/functions/paper-worker/index.ts
           grep -q 'SUPABASE_SERVICE_ROLE_KEY' supabase/functions/paper-worker/index.ts
           grep -q 'mode:"paper_only"' supabase/functions/paper-worker/index.ts
           grep -q 'ae_paper_worker_claim' supabase/functions/paper-worker/index.ts
           grep -q 'ae_paper_worker_commit' supabase/functions/paper-worker/index.ts
-          grep -q 'unique(user_id,event_key)' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
-          grep -q 'locked_until' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
-          grep -q 'grant execute on function public.ae_paper_worker_commit' supabase/migrations/20261224130000_add_paper_worker_ledger.sql
+          grep -q 'unique(user_id,event_key)' supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql
+          grep -q 'locked_until' supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql
+          grep -q 'eventKey(userId,symbol,TF,t,"OPEN")' supabase/functions/paper-worker/index.ts
+          grep -q 'eventKey(userId,p.symbol,p.tf,t,"CLOSE")' supabase/functions/paper-worker/index.ts
+          grep -q 'const MARKET_DATA_APPROVED=false' supabase/functions/paper-worker/index.ts
+          ! grep -Fq 'query1.finance.yahoo.com' supabase/functions/paper-worker/index.ts
+          ! grep -Fq 'data-api.binance.vision' supabase/functions/paper-worker/index.ts
+          ! grep -Fq 'api.binance.com' supabase/functions/paper-worker/index.ts
+          grep -Fq 'throw new Error("market_data_not_approved")' supabase/functions/paper-worker/index.ts
+          grep -Fq 'if(!MARKET_DATA_APPROVED)return reply(503' supabase/functions/paper-worker/index.ts
+          grep -q 'const startingCapital=s.startingCapital,realized=s.realized??0' supabase/functions/paper-worker/index.ts
+          grep -q 'sizingEquity(state.data.startingCapital,state.data.realized)' investor-demo.js
+          grep -q 'grant execute on function public.ae_paper_worker_commit' supabase/migrations/20261224054613_harden_paper_worker_ledger_events.sql
           if grep -Ein 'SUPABASE_SERVICE_ROLE_KEY|WORKER_SECRET|service_role' investor-demo.js investor-demo.html app.js admin.html; then
             echo "Server worker secrets must never be referenced by browser files."
             exit 1
@@ -184,26 +226,37 @@ jobs:
         run: |
           grep -q 'DELAYED · ILLUSTRATIVE' investor-demo.html
           grep -q 'signInWithPassword' investor-demo.js
-          grep -q "profile.role==='admin'" investor-demo.js
-          grep -q "client.status!=='ACTIVE'||client.access!==true" investor-demo.js
+          grep -q 'isOwnerAccount(user,profile,OWNER_EMAIL)' investor-demo.js
+          grep -q 'Private owner-only access. Client and investor accounts are not permitted.' investor-demo.html
+          grep -q "source:'illustrative'" investor-demo.js
+          ! grep -q "fetch('/api/bars" investor-demo.js
+          grep -q 'ae_paper_accounts_owner_read' supabase/migrations/20261224150000_owner_only_paper_accounts.sql
           grep -q 'MAX_OPEN=3' investor-demo.js
           grep -q 'localStorage' investor-demo.js
           grep -q "state.auto=state.data.auto!==false" investor-demo.js
           grep -q "state.data=await loadData()" investor-demo.js
-          grep -q "symbol+':'+state.tf" investor-demo.js
-          grep -q 'tf:state.tf' investor-demo.js
-          grep -q 'x.tf===state.tf' investor-demo.js
-          grep -q "TF_SECONDS\[state.tf\]" investor-demo.js
+          grep -q "symbol+':'+timeframe" investor-demo.js
+          grep -q 'tf:timeframe' investor-demo.js
+          grep -q 'x.tf===timeframe' investor-demo.js
+          grep -q 'TF_SECONDS\[timeframe\]' investor-demo.js
           grep -q 'Insufficient completed candles' investor-demo.js
-          grep -q 'p.symbol===symbol&&p.tf===state.tf' investor-demo.js
+          grep -q 'state.bars\[dataKey\]=completed' investor-demo.js
+          grep -q 'state.bars\[state.symbol+.*state.tf' investor-demo.js
+          grep -q 'state.signals\[m.symbol+.*state.tf' investor-demo.js
+          grep -q 'p.symbol===symbol&&p.tf===timeframe' investor-demo.js
           grep -q 'TIMEFRAME' investor-demo.html
           grep -q 'ae_paper_accounts' investor-demo.js
           grep -q 'CLOUD SYNCED' investor-demo.js
-          test -f supabase/migrations/20261223171643_create_ae_paper_accounts.sql
-          grep -q 'enable row level security' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
-          grep -q 'ae_paper_accounts_read_owner_or_admin' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
-          grep -q 'ae_paper_accounts_insert_active_owner' supabase/migrations/20261223171643_create_ae_paper_accounts.sql
-          grep -q 'No real orders' investor-demo.html
+          grep -q 'function resetAndReplay' investor-demo.js
+          grep -q 'function runReplayLab' investor-demo.js
+          grep -q 'Deterministic replay lab' investor-demo.html
+          grep -q 'backupAccountBtn' investor-demo.html
+          grep -q 'function simulateReplay' paper-engine.js
+          grep -q 'synthetic fixture replay is deterministic' tests/paper-engine.test.js
+          grep -q 'simulateReplay(bars)' investor-preview.js
+          grep -q 'product-development overview' investor-preview.html
+          grep -q 'No approval, empanelment or partnership is claimed here' investor-preview.html
+          grep -q 'investor-preview' vercel.json
 
   paper-engine-tests:
     runs-on: ubuntu-latest
@@ -215,4 +268,4 @@ jobs:
       - name: Check paper engine syntax
         run: node --check paper-engine.js
       - name: Run deterministic paper engine tests
-        run: node --test tests/paper-engine.test.js
+        run: node --test tests/paper-engine.test.js tests/paper-worker-guard.test.js

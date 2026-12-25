@@ -35,9 +35,12 @@
     <h1 class="client-name">Admin sign in</h1>
     <p class="muted small">Sign in with the designated AlphaEdge administrator account.</p>
     <form id="loginForm">
-      <div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="adminPassword">Password</label><input id="adminPassword" type="password" placeholder="Your Supabase Auth password" autocomplete="current-password" required></div>
-      <button class="primary-btn" id="loginBtn" type="submit">SIGN IN</button>
+      <div class="field"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" value="foryourtravel17@gmail.com" required></div>
+      <div id="adminOtpField" class="field hidden"><label for="adminOtp">6-digit email code</label><input id="adminOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter email OTP"></div>
+      <p id="adminOtpHint" class="helper">A one-time sign-in code will be sent to the designated admin email. No admin password required.</p>
+      <div id="adminCaptcha" class="cf-turnstile" data-sitekey="0x4AAAAAAG-jk-XtTMqhyCCS" data-callback="alphaEdgeAdminCaptchaSuccess" data-expired-callback="alphaEdgeAdminCaptchaExpired"></div>
+      <button class="primary-btn" id="loginBtn" type="submit">SEND ADMIN CODE</button>
+      <button class="secondary-btn hidden" id="adminResendBtn" type="button">RESEND CODE</button>
       <p id="loginError" class="negative small" role="alert"></p>
     </form>
   </section>
@@ -97,6 +100,7 @@
           <div class="field"><label for="clientId">Client ID</label><input id="clientId" readonly></div>
           <div class="field"><label for="clientName">Full name</label><input id="clientName" required maxlength="80" placeholder="Client name"></div>
           <div class="field"><label for="clientPhone">Phone</label><input id="clientPhone" maxlength="20" placeholder="Phone number"></div>
+          <div class="field"><label for="clientEmail">Verified email</label><input id="clientEmail" type="email" readonly placeholder="Client signs up with their own email"></div>
           <div class="inline-field">
             <div class="field"><label for="clientPlan">Plan</label><select id="clientPlan"><option>STARTER</option><option>PRIME</option><option>ELITE</option><option>FUNDED</option></select></div>
             <div class="field"><label for="clientStatus">Status</label><select id="clientStatus"><option>AWAITING_PAYMENT</option><option>PENDING_VERIFY</option><option>ACTIVE</option><option>PAUSED</option></select></div>
@@ -118,19 +122,22 @@
           <div class="form-actions">
             <button class="primary-btn" id="saveBtn" type="submit">SAVE TO DATABASE</button>
             <button class="secondary-btn" id="newBtn" type="button">NEW CLIENT</button>
-            <button class="secondary-btn" id="copyBtn" type="button">GENERATE / COPY LINK</button>
           </div>
+          <div class="divider"></div>
+          <div class="eyebrow">SELF-SERVICE CLIENT / INVESTOR SIGNUP</div>
+          <p class="helper">Clients open <code>/d</code>, enter their own name and email, complete Cloudflare human verification, then verify the 6-digit code sent to their inbox. No password or private client URL is issued by admin.</p>
+          <div class="notice"><strong>Approval workflow:</strong> New verified signups appear in Registered Clients as <strong>PENDING VERIFY</strong>. Review the record, then set status to ACTIVE and enable Grant dashboard access when you are ready. Until then, the client cannot see account figures.</div>
         </form>
         <div class="divider"></div>
-        <div class="notice"><strong>Secure link:</strong> Client access tokens are stored as SHA-256 hashes. Use Generate / Copy Link to issue or rotate a client's private link. Keep the copied link private.</div>
+        <div class="notice"><strong>Client login:</strong> <code>/d</code> uses email OTP. The same client controls their email account and can sign in again by requesting a fresh code.</div>
         <p id="formMessage" class="helper" aria-live="polite"></p>
       </section>
 
       <section class="panel">
         <div class="panel-head"><strong>Registered clients</strong><span id="clientCount" class="tag">0 CLIENTS</span></div>
-        <div class="field"><label for="clientSearch">SEARCH CLIENTS</label><input id="clientSearch" type="search" placeholder="Search name, ID, phone or plan"></div>
+        <div class="field"><label for="clientSearch">SEARCH CLIENTS</label><input id="clientSearch" type="search" placeholder="Search name, email, ID, phone or plan"></div>
         <div class="table-wrap">
-          <table class="client-table"><thead><tr><th>ID / Name</th><th>Plan</th><th>Status</th><th>Access</th></tr></thead><tbody id="clientRows"><tr><td colspan="4" class="empty-state">Loading clients…</td></tr></tbody></table>
+          <table class="client-table"><thead><tr><th>ID / Name</th><th>Email</th><th>Plan</th><th>Status</th><th>Access</th></tr></thead><tbody id="clientRows"><tr><td colspan="5" class="empty-state">Loading clients…</td></tr></tbody></table>
         </div>
         <div class="divider"></div>
         <div class="eyebrow">DATA SOURCE</div><p id="sourceLabel" class="muted small">Connecting to AlphaEdge database…</p>
@@ -141,6 +148,7 @@
 <footer class="footer" style="text-align:center;padding:16px"><a href="/terms">Terms &amp; Conditions</a></footer>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
 <script>
 (() => {
 'use strict';
@@ -173,7 +181,7 @@ function setMessage(message, success = false) {
 }
 function setBusy(value) {
   busy = value;
-  ['saveBtn','newBtn','copyBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
+  ['saveBtn','newBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
     if ($(id)) $(id).disabled = value;
   });
 }
@@ -183,28 +191,9 @@ function randomHex(bytes = 32) {
   crypto.getRandomValues(data);
   return Array.from(data, b => b.toString(16).padStart(2, '0')).join('');
 }
-async function sha256Hex(value) {
-  const data = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-}
 function newClientId() {
   return 'CL-' + randomHex(5).toUpperCase();
 }
-function copyText(value) {
-  if (navigator.clipboard && window.isSecureContext) {
-    return navigator.clipboard.writeText(value).then(() => true).catch(() => {
-      window.prompt('Copy this private client link:', value);
-      return false;
-    });
-  }
-  window.prompt('Copy this private client link:', value);
-  return Promise.resolve(false);
-}
-function clientLink(id, token) {
-  return location.origin + '/d?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(token);
-}
-
 async function verifyAdmin() {
   const { data: userData, error: userError } = await sb.auth.getUser();
   if (userError || !userData.user) throw new Error('Please sign in again.');
@@ -225,7 +214,7 @@ async function verifyAdmin() {
 async function loadClients() {
   const { data, error } = await sb
     .from('ae_clients')
-    .select('id,name,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,created_at,payment_method,payment_ref,payment_claimed_at')
+    .select('id,name,email,phone,plan,access,capital,status,win_rate,trades,pnl_today,joined,ticket,curve,updated_at,created_at,payment_method,payment_ref,payment_claimed_at')
     .order('created_at', { ascending: false });
   if (error) {
     if (error.code === 'PGRST106' || error.code === 'PGRST205' || error.code === 'PGRST202') {
@@ -423,17 +412,18 @@ function autoGenerateCurve() {
 function renderRows() {
   const term = $('clientSearch').value.trim().toLowerCase();
   const filtered = clients.filter(client =>
-    [client.id, client.name, client.phone, client.plan, client.status]
+    [client.id, client.name, client.email, client.phone, client.plan, client.status]
       .some(value => String(value ?? '').toLowerCase().includes(term))
   );
   $('clientRows').innerHTML = filtered.map(client =>
     '<tr data-id="' + esc(client.id) + '" class="' + (client.id === selectedId ? 'selected' : '') + '">' +
       '<td><strong>' + esc(client.id) + '</strong><br><span class="muted">' + esc(client.name) + '</span></td>' +
+      '<td>' + esc(client.email || '—') + '</td>' +
       '<td>' + esc(client.plan) + '</td>' +
       '<td>' + esc(String(client.status).replaceAll('_', ' ')) + '</td>' +
       '<td>' + (client.access ? '<span class="positive">YES</span>' : '<span class="muted">NO</span>') + '</td>' +
     '</tr>'
-  ).join('') || '<tr><td colspan="4" class="empty-state">No matching client records</td></tr>';
+  ).join('') || '<tr><td colspan="5" class="empty-state">No matching client records</td></tr>';
 
   $('clientCount').textContent = clients.length + ' CLIENTS';
   document.querySelectorAll('#clientRows tr[data-id]').forEach(row => {
@@ -450,6 +440,7 @@ function selectClient(id) {
   $('clientId').value = client.id;
   $('clientName').value = client.name || '';
   $('clientPhone').value = client.phone || '';
+  $('clientEmail').value = client.email || '';
   $('clientPlan').value = client.plan || 'STARTER';
   $('clientStatus').value = client.status || 'AWAITING_PAYMENT';
   $('clientCapital').value = Number(client.capital) || 0;
@@ -459,7 +450,9 @@ function selectClient(id) {
   $('clientAccess').checked = !!client.access;
   $('clientPaymentRef').value = client.payment_ref || '';
   $('clientCurve').value = Array.isArray(client.curve) ? client.curve.join(', ') : '';
-  setMessage('Editing a saved database record.');
+  setMessage(client.status === 'PENDING_VERIFY'
+    ? 'New email-verified signup. Review and approve access when ready.'
+    : 'Editing a saved database record.');
   renderRows();
 }
 
@@ -470,6 +463,7 @@ function resetForm() {
   $('clientId').value = newClientId();
   $('clientName').value = '';
   $('clientPhone').value = '';
+  $('clientEmail').value = '';
   $('clientPlan').value = 'STARTER';
   $('clientStatus').value = 'AWAITING_PAYMENT';
   $('clientCapital').value = '0';
@@ -479,7 +473,7 @@ function resetForm() {
   $('clientAccess').checked = false;
   $('clientPaymentRef').value = '';
   $('clientCurve').value = '';
-  setMessage('New record. Save it to create this client in the database.');
+  setMessage('New manual client record. Most clients should self-register through /d using email OTP.');
   renderRows();
 }
 
@@ -535,28 +529,23 @@ async function saveClient(event) {
       let id = $('clientId').value.trim();
       if (!/^CL-[A-Z0-9-]{3,40}$/i.test(id)) throw new Error('Invalid client ID.');
 
-      // Retry with a fresh ID if this form ID already exists (for example,
-      // after an earlier insert committed but its browser response was interrupted).
+      // Create only the client record here. A separate Supabase Auth login is
+      // created explicitly after the record has been saved.
       let data = null;
-      let token = '';
       let lastError = null;
       for (let attempt = 0; attempt < 4; attempt += 1) {
         if (attempt > 0) {
           id = newClientId();
           $('clientId').value = id;
         }
-        token = randomHex(32);
-        const tokenHash = await sha256Hex(token);
         const suffix = id.slice(-8);
         const payload = {
           id,
           ...values,
           ticket: 'AE-TK-' + suffix,
-          joined: new Date().toISOString().slice(0, 10),
-          access_token_hash: tokenHash
+          joined: new Date().toISOString().slice(0, 10)
         };
-        const result = await sb.from('ae_clients')
-          .insert(payload).select('id').single();
+        const result = await sb.from('ae_clients').insert(payload).select('id').single();
         if (!result.error) {
           data = result.data;
           break;
@@ -566,18 +555,14 @@ async function saveClient(event) {
       }
       if (!data) throw lastError || new Error('Could not allocate a unique client ID.');
 
-      // The insert is committed. Do not let a list-refresh failure cause a resubmit.
       selectedId = data.id;
-      const link = clientLink(data.id, token);
-      await copyText(link);
-      setMessage('Client created. A private one-time access link was generated; keep it safe.', true);
-      toast('Client created. Private link copied or shown.');
+      setMessage('Client record saved. Add an email and password below to create its separate login.', true);
       try {
         await loadClients();
         selectClient(data.id);
       } catch (refreshError) {
         $('sourceLabel').textContent = 'Client saved; list refresh failed: ' + (refreshError.message || 'Unknown error');
-        setMessage('Client was saved successfully. Refresh the client list to view it. ' + (refreshError.message || ''), true);
+        setMessage('Client was saved. Refresh the client list to view it. ' + (refreshError.message || ''), true);
       }
     }
   } catch (error) {
@@ -589,35 +574,9 @@ async function saveClient(event) {
   }
 }
 
-async function rotateClientLink() {
-  if (busy) return;
-  if (!selectedId) {
-    toast('Save the new client first.');
-    return;
-  }
-  setBusy(true);
-  try {
-    await verifyAdmin();
-    const token = randomHex(32);
-    const tokenHash = await sha256Hex(token);
-    const { error } = await sb.from('ae_clients')
-      .update({ access_token_hash: tokenHash })
-      .eq('id', selectedId);
-    if (error) throw error;
-    const link = clientLink(selectedId, token);
-    await copyText(link);
-    toast('New private link generated. Previous link is now invalid.');
-    setMessage('Access link rotated. The new link was copied or displayed once.', true);
-  } catch (error) {
-    setMessage(error.message || 'Could not generate client link.');
-    toast(error.message || 'Link generation failed.');
-  } finally {
-    setBusy(false);
-  }
-}
 
 function exportCsv() {
-  const headers = ['id','name','phone','plan','status','access','capital','pnl_today','win_rate','trades','joined','ticket'];
+  const headers = ['id','name','email','phone','plan','status','access','capital','pnl_today','win_rate','trades','joined','ticket'];
   const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
   const csv = [headers.join(','), ...clients.map(client => headers.map(key => quote(client[key])).join(','))].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -647,29 +606,70 @@ async function openAdmin() {
   }
 }
 
+let adminCaptchaToken = '';
+let adminOtpSent = false;
+window.alphaEdgeAdminCaptchaSuccess = token => { adminCaptchaToken = token; };
+window.alphaEdgeAdminCaptchaExpired = () => { adminCaptchaToken = ''; };
+
+async function sendAdminOtp() {
+  const email = $('adminEmail').value.trim().toLowerCase();
+  if (email !== ADMIN_EMAIL) throw new Error('Use the designated AlphaEdge admin email.');
+  if (!adminCaptchaToken) throw new Error('Complete the Cloudflare verification before requesting a code.');
+  const captchaToken = adminCaptchaToken;
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, captchaToken }
+  });
+  if (error) throw error;
+  adminOtpSent = true;
+  $('adminEmail').readOnly = true;
+  $('adminOtpField').classList.remove('hidden');
+  $('adminOtpHint').textContent = 'Code sent to the designated admin inbox. Enter the 6-digit code to continue.';
+  $('adminCaptcha').classList.add('hidden');
+  $('loginBtn').textContent = 'VERIFY ADMIN CODE';
+  $('adminResendBtn').classList.remove('hidden');
+}
+async function verifyAdminOtp() {
+  const email = $('adminEmail').value.trim().toLowerCase();
+  const token = $('adminOtp').value.trim();
+  if (!/^[0-9]{6}$/.test(token)) throw new Error('Enter the 6-digit email code.');
+  const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+  await openAdmin();
+}
+
 $('loginForm').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy) return;
   $('loginError').textContent = '';
-  const email = $('adminEmail').value.trim().toLowerCase();
-  const password = $('adminPassword').value;
-  if (email !== ADMIN_EMAIL) {
-    $('loginError').textContent = 'Use the designated AlphaEdge admin email.';
-    return;
-  }
   setBusy(true);
-  $('loginBtn').textContent = 'VERIFYING…';
+  $('loginBtn').textContent = adminOtpSent ? 'VERIFYING…' : 'SENDING…';
   try {
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    await openAdmin();
+    if (adminOtpSent) await verifyAdminOtp();
+    else await sendAdminOtp();
   } catch (error) {
     await sb.auth.signOut();
-    $('loginError').textContent = error.message || 'Sign in failed.';
+    $('loginError').textContent = error.message || 'Admin sign in failed.';
   } finally {
+    adminCaptchaToken = '';
+    if (window.turnstile && !adminOtpSent) window.turnstile.reset();
     setBusy(false);
-    $('loginBtn').textContent = 'SIGN IN';
+    if (adminOtpSent) $('loginBtn').textContent = 'VERIFY ADMIN CODE';
+    else $('loginBtn').textContent = 'SEND ADMIN CODE';
   }
+});
+$('adminResendBtn').addEventListener('click', async () => {
+  if (busy) return;
+  adminOtpSent = false;
+  $('adminEmail').readOnly = false;
+  $('adminOtpField').classList.add('hidden');
+  $('adminOtp').value = '';
+  $('adminCaptcha').classList.remove('hidden');
+  $('adminResendBtn').classList.add('hidden');
+  $('adminOtpHint').textContent = 'Complete Cloudflare verification to request a new admin code.';
+  $('loginBtn').textContent = 'SEND ADMIN CODE';
+  $('loginError').textContent = 'Complete verification, then request a new code.';
+  if (window.turnstile) window.turnstile.reset();
 });
 
 $('savePaymentBtn').addEventListener('click', savePaymentSettings);
@@ -677,7 +677,7 @@ $('markVerifiedBtn').addEventListener('click', markPaymentVerified);
 $('autoCurveBtn').addEventListener('click', autoGenerateCurve);
 $('clientForm').addEventListener('submit', saveClient);
 $('newBtn').addEventListener('click', resetForm);
-$('copyBtn').addEventListener('click', rotateClientLink);
+
 $('refreshBtn').addEventListener('click', async () => {
   if (busy) return;
   setBusy(true);

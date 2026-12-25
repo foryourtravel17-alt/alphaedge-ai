@@ -5,12 +5,14 @@ AlphaEdge AI is a mobile-first client dashboard and admin console built with pla
 
 ## Production components
 
-- `index.html` + `app.js`: client dashboard UI. It verifies private access links through the `client-dashboard` Supabase Edge Function.
+- `index.html` + `app.js`: Render preview client dashboard UI. It uses Cloudflare Turnstile + Supabase email OTP and the `client-dashboard-auth` Edge Function; the existing Vercel production build retains its legacy link flow until a separate migration is approved.
 - `admin.html`: Supabase Auth admin sign-in, client management, payment settings and client request review console.
 - `style.css`: responsive dark trading-terminal interface.
 - `supabase/migrations/`: database schema, role policies, token hashes, and seed records.
-- `supabase/functions/client-dashboard/index.ts`: server-side client token validation, dashboard lookup, payment claim submission, withdrawal/capital request submission, and token-validated client request history. The Supabase secret key is read only inside the Edge Function runtime.
-- `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status, and clients can view their own request history through their private link.
+- `supabase/functions/client-dashboard/index.ts`: legacy Vercel private-link validation and dashboard/payment/request actions.
+- `supabase/functions/client-dashboard-auth/index.ts`: Render preview JWT-authenticated email-OTP self-registration, dashboard, payment-claim, and request actions.
+- `supabase/functions/admin-client-account/index.ts`: older admin-only password provisioning function (not used by the current Render UI). Server keys are read only inside Edge Function runtimes.
+- `public.ae_client_requests`: stores client-submitted withdrawal/capital requests with PENDING/APPROVED/REJECTED/COMPLETED statuses; the Admin Console can review/update status, and authenticated clients can view their own request history.
 - `.github/workflows/alphaedge-smoke.yml`: runs static smoke checks on pushes and pull requests, plus a daily scheduled production route check.
 - `vercel.json`: clean routes and no-store headers for live dashboard assets.
 - `data/clients.json`: intentionally empty. Do not add real client data or access tokens to this public repository.
@@ -24,13 +26,15 @@ Vercel project:
 - Output directory: empty
 - Install command: empty
 
-Supabase project is separate from Bullseye Theory. Apply the SQL migrations in order and deploy the `client-dashboard` Edge Function with JWT verification disabled; the function performs its own private-link validation and returns only the matched client's dashboard fields.
+Supabase project is separate from Bullseye Theory. The Render preview's `client-dashboard-auth` function has gateway JWT verification disabled but validates the bearer user session and confirmed email itself. The old `client-dashboard` token endpoint remains active for the existing Vercel frontend.
 
 ## Admin access
 
-The designated admin email is `foryourtravel17@gmail.com`. Admin sign-in uses Supabase Auth and checks the user's `ae_profiles.role = 'admin'` record. Client CRUD is protected by Postgres Row Level Security.
+The designated admin email is `foryourtravel17@gmail.com`. Admin sign-in uses Supabase Auth, Cloudflare Turnstile CAPTCHA and checks the user's `ae_profiles.role = 'admin'` record. Client CRUD is protected by Postgres Row Level Security.
 
-Client access URLs use `/d?id=CLIENT_ID&t=PRIVATE_TOKEN`. The raw token is issued once by the admin console, stored only as a SHA-256 hash in Supabase, and must be kept private. Use **Generate / Copy Link** to rotate a link; the previous link is invalidated.
+For the Render preview, a client self-registers at `/d` with their own email and a 6-digit OTP after Cloudflare human verification. The backend creates a `PENDING_VERIFY` client record and maps the verified Auth user through `ae_profiles`. Admin approves access by setting status to ACTIVE and enabling dashboard access. No client password or private URL is issued. The existing Vercel production frontend still uses the legacy private-link flow until its separate migration is approved.
+
+For numeric OTP delivery, both the Supabase **Confirm sign up** and **Magic link or OTP** email templates must contain `{{ .Token }}`. See `EMAIL_OTP_SETUP.md`. The Cloudflare Turnstile widget must allow the Render hostname.
 
 ## Data and performance integrity
 
@@ -69,7 +73,7 @@ See [`HANDOVER.md`](./HANDOVER.md) for the architecture, current production stat
 - The demo uses Supabase Auth email/password sign-in and checks `ae_profiles` before opening the terminal.
 - Approved investor accounts use `ae_profiles.role = 'client'` and must be linked to an existing `ae_clients.id` through `ae_profiles.client_id`. The linked client must be `status = 'ACTIVE'` and `access = true`. Admin accounts with `ae_profiles.role = 'admin'` may also enter the demo.
 - Admins continue to control investor access using the existing client record controls: set access false or status PAUSED to block the investor terminal. Restore ACTIVE + access true to re-enable.
-- To provision an investor: create their Auth user in Supabase Auth, then as an administrator create the matching `ae_profiles` row with role `client` and the correct client_id. Never share an admin password or publish investor credentials.
+- To provision an investor for the Render client dashboard: select their client record in Admin Console and create a separate email/password login. The server creates the Auth user and matching `ae_profiles` row; never share an admin password or publish investor credentials.
 - The paper engine demonstrates EMA 9/21 + RSI 14 signals, ATR-based stop placement, a 2R target model, 0.5% virtual risk per trade, a maximum of three open positions, and simulated transaction costs.
 - Demo capital starts at ₹10,00,000. Trades and simulated balances sync to the RLS-protected `ae_paper_accounts` table per authenticated user, with a browser-local recovery cache. This is a mutable paper-simulation snapshot, not an independently verified or broker-grade audit ledger.
 - Supported instruments are NIFTY 50, BANK NIFTY, BTC/USDT and ETH/USDT, using the existing delayed OHLCV endpoint and committed illustrative fallback data. Every display is labelled as delayed/illustrative. No broker connection, live order routing, deposits, custody or payments are enabled.

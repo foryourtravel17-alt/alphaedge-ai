@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="description" content="AlphaEdge AI investor preview: product architecture, risk controls, synthetic replay and regulated-partnership roadmap.">
+<title>AlphaEdge AI — Investor Preview</title>
+<link rel="stylesheet" href="/investor-preview.css">
+<script src="/paper-engine.js" defer></script>
+<script src="/investor-preview.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark">A</span><span><b>ALPHAEDGE AI</b><small>RESEARCH · RISK · EXECUTION</small></span></a>
+  <nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#replay">Replay lab</a><a href="#roadmap">Roadmap</a><a href="#readiness">Readiness</a></nav>
+  <span class="build-tag"><i></i> PRIVATE BUILD · INVESTOR PREVIEW</span>
+</header>
+<main>
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">A SYSTEMS-FIRST APPROACH TO ALGORITHMIC TRADING</p>
+    <h1>Build the discipline<br>before the <em>execution.</em></h1>
+    <p class="hero-lede">AlphaEdge AI is being developed as a research, paper-simulation and risk-control platform—with a future path to broker-governed execution, subject to market-data rights, legal review and the required exchange and broker approvals.</p>
+    <div class="hero-actions"><a class="button primary" href="#replay">Explore the replay lab <span>↘</span></a><button class="button secondary" id="printBriefBtn" type="button">Print investor brief</button></div>
+    <div class="hero-status"><span class="status-dot"></span> CURRENT MODE: SYNTHETIC PAPER SIMULATION <span class="sep">/</span> LIVE EXECUTION: DISABLED</div>
+  </div>
+  <aside class="hero-console" aria-label="Illustrative strategy terminal">
+    <div class="console-head"><span>ALPHAEDGE / SYSTEM SNAPSHOT</span><span class="console-live">NO LIVE FEED</span></div>
+    <div class="console-symbol"><div><small>RESEARCH INSTRUMENT</small><b>NIFTY 50</b></div><span class="fixture-chip">SYNTHETIC FIXTURE</span></div>
+    <svg class="hero-chart" viewBox="0 0 620 190" role="img" aria-label="Decorative illustrative market sequence, not live market data">
+      <g class="chart-grid"><path d="M0 24H620M0 70H620M0 116H620M0 162H620"/><path d="M80 0V190M180 0V190M280 0V190M380 0V190M480 0V190M580 0V190"/></g>
+      <path class="chart-area" d="M0 148 L28 138 L54 145 L82 112 L108 126 L136 104 L163 115 L190 75 L218 94 L245 82 L272 100 L300 68 L328 77 L355 49 L382 65 L410 43 L437 56 L464 31 L492 48 L520 24 L548 38 L576 19 L604 28 L620 20 L620 190 L0 190Z"/>
+      <path class="chart-line" d="M0 148 L28 138 L54 145 L82 112 L108 126 L136 104 L163 115 L190 75 L218 94 L245 82 L272 100 L300 68 L328 77 L355 49 L382 65 L410 43 L437 56 L464 31 L492 48 L520 24 L548 38 L576 19 L604 28 L620 20"/>
+      <path class="chart-average" d="M0 153 C80 140 110 132 160 119 S250 110 300 94 S390 78 450 64 S550 47 620 41"/>
+    </svg>
+    <div class="console-legend"><span><i class="legend-price"></i> FIXTURE PRICE PATH</span><span><i class="legend-average"></i> SMOOTHED REFERENCE</span></div>
+    <div class="console-foot"><div><small>STRATEGY</small><b>EMA 9 / 21 · RSI 14</b></div><div><small>RISK MODEL</small><b>ATR STOP · 2R TARGET</b></div><div><small>EXECUTION</small><b>LOCKED OFF</b></div></div>
+    <p class="console-disclaimer">Illustrative UI artwork only. Not a market chart or evidence of trading performance.</p>
+  </aside>
+</section>
+
+<section class="truth-strip" aria-label="Current product status">
+  <div><small>PRODUCT STAGE</small><b>Private build</b><span>Owner-only simulator</span></div>
+  <div><small>MARKET DATA</small><b>₹0 provider spend</b><span>Synthetic fixtures only</span></div>
+  <div><small>EXECUTION ROUTES</small><b>0 active</b><span>No broker or exchange connection</span></div>
+  <div><small>PARTNERSHIPS</small><b>None claimed</b><span>No approvals represented</span></div>
+</section>
+
+<section class="section" id="platform">
+  <div class="section-heading"><div><p class="eyebrow">01 / PRODUCT THESIS</p><h2>One system. Three clear boundaries.</h2></div><p>Research should be testable. Risk should be explicit. Execution should only exist when the legal, data and broker controls are ready.</p></div>
+  <div class="pillar-grid">
+    <article class="pillar"><span class="pillar-no">01</span><div class="pillar-icon">⌁</div><h3>Research engine</h3><p>Rule-based signal evaluation with EMA 9 / EMA 21 trend alignment and RSI 14 confirmation. The same engine can be exercised on deterministic fixture sequences.</p><div class="tag-row"><span>EMA 9 / 21</span><span>RSI 14</span><span>BAR-CLOSE LOGIC</span></div></article>
+    <article class="pillar"><span class="pillar-no">02</span><div class="pillar-icon">◇</div><h3>Risk engine</h3><p>ATR-derived stops, a 2R target model, virtual-equity sizing, cash-only exposure caps, and explicit fee / slippage assumptions.</p><div class="tag-row"><span>0.50% VIRTUAL RISK</span><span>3 MAX POSITIONS</span><span>NO LEVERAGE</span></div></article>
+    <article class="pillar"><span class="pillar-no">03</span><div class="pillar-icon">⛨</div><h3>Execution boundary</h3><p>Broker and exchange execution is deliberately disabled. Any future integration must be broker-led, permissioned, independently tested and approved for the intended use.</p><div class="tag-row"><span>NO LIVE ORDERS</span><span>NO CUSTODY</span><span>APPROVAL GATE</span></div></article>
+  </div>
+</section>
+
+<section class="section replay-section" id="replay">
+  <div class="section-heading"><div><p class="eyebrow">02 / INTERACTIVE PRODUCT PROOF</p><h2>Run the engine. Inspect every exit.</h2></div><p>This lab uses committed synthetic candle fixtures. It is designed to demonstrate deterministic mechanics and audit output—not to claim a backtest, live result or expected return.</p></div>
+  <div class="replay-shell">
+    <div class="replay-toolbar">
+      <div class="replay-selects"><label>MARKET<select id="previewMarket"><option value="NIFTY">NIFTY 50</option><option value="BANKNIFTY">BANK NIFTY</option><option value="BTCUSDT">BTC / USDT</option><option value="ETHUSDT">ETH / USDT</option></select></label><label>TIMEFRAME<select id="previewTimeframe"><option value="15m">15 MIN</option><option value="1h" selected>1 HOUR</option><option value="1d">1 DAY</option></select></label></div>
+      <button class="button primary" id="runPreviewBtn" type="button">Run synthetic replay <span>↗</span></button>
+    </div>
+    <div class="replay-state"><span id="previewReplayStatus" class="status-dot"></span><span id="previewReplayLabel">READY · NO EXTERNAL DATA REQUESTS</span><span class="replay-watermark">SYNTHETIC REPLAY ONLY</span></div>
+    <div class="result-grid">
+      <article><small>CLOSED TRADES</small><strong id="previewTrades">—</strong><span id="previewWinLoss">Waiting for replay</span></article>
+      <article><small>ENDING VIRTUAL EQUITY</small><strong id="previewEquity">—</strong><span>Illustrative ₹10,00,000 starting capital</span></article>
+      <article><small>NET REALIZED P&amp;L</small><strong id="previewPnl">—</strong><span>After simulated fees and slippage</span></article>
+      <article><small>MAX DRAWDOWN</small><strong id="previewDrawdown">—</strong><span>Mark-to-market on fixture sequence</span></article>
+    </div>
+    <div class="equity-panel"><div class="panel-title"><div><b>SIMULATED EQUITY PATH</b><small>SEQUENCE INDEX · NOT EXCHANGE TIME</small></div><span>DETERMINISTIC OUTPUT</span></div><canvas id="previewEquityCanvas" aria-label="Synthetic replay equity curve"></canvas></div>
+    <div class="audit-panel"><div class="panel-title"><div><b>TRADE-BY-TRADE AUDIT</b><small>Latest 30 closed simulated trades</small></div><span id="previewAuditCount">0 CLOSED</span></div><div class="table-wrap"><table><thead><tr><th>FIXTURE BAR</th><th>SIDE</th><th>ENTRY</th><th>EXIT</th><th>EXIT RULE</th><th>NET P&amp;L</th></tr></thead><tbody id="previewAuditBody"><tr><td colspan="6" class="empty-cell">Run the synthetic replay to populate the audit trail.</td></tr></tbody></table></div></div>
+    <div class="replay-caveat"><b>READ THIS FIRST</b><span>All candles are generated illustrative fixtures, not licensed exchange history. Results are reproducible software-test output only. They do not establish profitability, future performance, strategy quality in live markets or investor returns. No account is created and nothing is saved.</span></div>
+  </div>
+</section>
+
+<section class="section" id="evidence">
+  <div class="section-heading"><div><p class="eyebrow">03 / BUILD STATUS</p><h2>Show what exists. Name what doesn't.</h2></div><p>Investors should be able to separate working engineering from future milestones. This snapshot intentionally does not invent traction, revenue, performance or partnerships.</p></div>
+  <div class="evidence-grid">
+    <div class="evidence-card built"><div class="card-top"><b>BUILT IN THE CURRENT FEATURE BRANCH</b><span class="state-pill">IMPLEMENTED</span></div><ul><li>Vanilla web terminal and separate admin / owner surfaces</li><li>Deterministic EMA, RSI, ATR and paper-sizing engine</li><li>Fee and slippage modelling; cash-only virtual sizing</li><li>Owner-only access gate and staged owner-only RLS migration</li><li>Synthetic fixture replay with trade-level audit output</li><li>CI checks for syntax, isolation, data gates and secret handling</li></ul><p class="small-note">The owner-only database migration is staged on a feature branch and has not been applied to production.</p></div>
+    <div class="evidence-card pending"><div class="card-top"><b>NOT YET AVAILABLE</b><span class="state-pill neutral">OPEN GATES</span></div><ul><li>Licensed live / historical market-data feed</li><li>Broker API integration or live order execution</li><li>SEBI registration, exchange approval or empanelment</li><li>Signed broker, exchange or data-provider partnership</li><li>Independent strategy validation on licensed data</li><li>External security audit, production pilot and verified customer metrics</li></ul><p class="small-note">No live performance track record, revenue or customer traction is represented by this demo.</p></div>
+  </div>
+</section>
+
+<section class="section" id="roadmap">
+  <div class="section-heading"><div><p class="eyebrow">04 / EXECUTION ROADMAP</p><h2>Earn the right to go live.</h2></div><p>Sequence is intentional: data rights and legal scope first, broker architecture second, controlled pilots last. Timing depends on partner access and regulatory review.</p></div>
+  <div class="roadmap">
+    <article><span class="roadmap-step">PHASE 01</span><h3>Prove the research loop</h3><p>Freeze strategy definitions, test deterministic replay, add edge-case and drawdown scenarios, and establish reproducible experiment records.</p><small>NOW · PRIVATE SIMULATION</small></article>
+    <article><span class="roadmap-step">PHASE 02</span><h3>Secure the foundations</h3><p>Obtain written data rights, appoint qualified Indian securities counsel, map the intended product activity, and shortlist eligible broker partners.</p><small>DEPENDENCY · RIGHTS + LEGAL SCOPE</small></article>
+    <article><span class="roadmap-step">PHASE 03</span><h3>Build partner-governed integration</h3><p>Design around broker-approved APIs, exchange processes, order controls, audit logs, static-IP requirements where applicable, and partner sandbox / mock testing.</p><small>DEPENDENCY · BROKER + EXCHANGE APPROVALS</small></article>
+    <article><span class="roadmap-step">PHASE 04</span><h3>Controlled pilot</h3><p>Complete security and operational reviews, define customer disclosures and support processes, then seek permission for a tightly scoped pilot.</p><small>GATE · FORMAL SIGN-OFF</small></article>
+  </div>
+</section>
+
+<section class="section partner-section" id="readiness">
+  <div class="section-heading"><div><p class="eyebrow">05 / INDIA MARKET READINESS</p><h2>Partnership before distribution.</h2></div><p>Retail algorithmic trading in India has an active SEBI / exchange framework. AlphaEdge is not claiming approval or a shortcut around broker controls.</p></div>
+  <div class="readiness-grid">
+    <article><span>01</span><h3>Qualified legal review</h3><p>Define whether the intended product is research software, an algo provider, advisory activity or another regulated model. Confirm permitted services and disclosures.</p><a href="https://www.sebi.gov.in/legal/circulars/sep-2022/performance-return-claimed-by-unregulated-platforms-offering-algorithmic-strategies-for-trading_62628.html" target="_blank" rel="noreferrer">SEBI: performance-claim circular ↗</a></article>
+    <article><span>02</span><h3>Licensed data rights</h3><p>Secure data access and written rights for the exact display, storage, simulation and customer use. Personal free API access is not assumed to be distributable.</p><a href="https://www.nseindia.com/" target="_blank" rel="noreferrer">NSE official portal ↗</a></article>
+    <article><span>03</span><h3>Broker sponsorship</h3><p>Agree who owns order origination, risk checks, client onboarding, static IP / API controls, monitoring and incident handling.</p><a href="https://www.nseindia.com/static/trade/platform-services-non-neat-decision-support-tools-algorithm-trading" target="_blank" rel="noreferrer">NSE algo process ↗</a></article>
+    <article><span>04</span><h3>Exchange process &amp; tests</h3><p>Complete applicable strategy registration, documentation, partner testing and operational readiness before any live retail deployment.</p><a href="https://nsearchives.nseindia.com/content/circulars/INSP77559.pdf" target="_blank" rel="noreferrer">NSE circular · 20 Nov 2026 ↗</a></article>
+  </div>
+  <div class="regulatory-note"><b>REGULATORY SNAPSHOT</b><p>NSE states that the retail-algo framework took effect on 1 April 2026. Its 20 November 2026 circular reiterates broker-side strategy / order controls and conditions around the tech-savvy retail-client exception. The precise route for AlphaEdge must be confirmed with qualified counsel, the selected broker and the relevant exchange. No approval, empanelment or partnership is claimed here.</p></div>
+</section>
+
+<section class="section investor-case">
+  <div class="investor-copy"><p class="eyebrow">06 / INVESTMENT DISCUSSION</p><h2>Capital should remove real bottlenecks—not decorate a demo.</h2><p>Potential capital deployment would be staged against measurable gates: licensed data, independent validation, legal and compliance work, broker integration, security assurance and controlled pilot operations.</p><p class="muted">Funding amount, valuation, ownership, instrument, milestones and use-of-proceeds are not set on this page. They require founder / investor diligence and appropriate legal structuring.</p></div>
+  <div class="diligence-list"><b>WHAT A SERIOUS DILIGENCE PROCESS SHOULD REVIEW</b><span><i>01</i> Source code, strategy specification and test evidence</span><span><i>02</i> Data licence and vendor terms</span><span><i>03</i> Regulatory perimeter and broker architecture</span><span><i>04</i> Security, privacy, audit and operational controls</span><span><i>05</i> Unit economics and commercial validation</span></div>
+</section>
+</main>
+<footer class="footer">
+  <div class="footer-brand"><span class="brand-mark">A</span><div><b>ALPHAEDGE AI</b><small>PRIVATE BUILD · INVESTOR PREVIEW</small></div></div>
+  <p>This page is a product-development overview for discussion only. It is not an offer, invitation or solicitation to invest, not investment advice, and not a promise of returns. AlphaEdge does not accept investor funds through this page, does not place live orders, and does not claim SEBI registration, exchange approval, broker empanelment or signed partnerships. All replay output is synthetic and illustrative.</p>
+  <div class="footer-bottom"><span>© AlphaEdge AI · All rights reserved</span><a href="/terms">Terms &amp; risk notice</a><span>BUILT TO BE TESTED BEFORE IT IS TRUSTED.</span></div>
+</footer>
+</body>
+</html>

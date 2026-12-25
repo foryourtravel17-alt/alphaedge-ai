@@ -4,13 +4,20 @@
 
 const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
-const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard';
+const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard-auth';
 const SUPPORT_WHATSAPP = ''; // CHANGE: Set the AlphaEdge support number with country code, digits only.
 const USDT_INR_RATE = 83;
+const TURNSTILE_SITE_KEY = '0x4AAAAAAG-jk-XtTMqhyCCS';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
 const app = document.getElementById('app');
-const params = new URLSearchParams(location.search);
-const clientId = params.get('id') || '';
-const token = params.get('t') || '';
+let clientId = '';
+let accessToken = '';
+let clientCaptchaToken = '';
+let clientCaptchaWidget = null;
+let pendingSignup = null;
+let client = null;
 let chart = null;
 let paymentSettings = null;
 let selectedPaymentTab = 'UPI';
@@ -47,7 +54,220 @@ function showMessage(title, body, icon = '!') {
     '<h2>' + esc(title) + '</h2>' +
     '<p class="muted">' + esc(body) + '</p></section>';
 }
-
+function renderLogin(error = '', draft = {}) {
+  stopChart();
+  pendingSignup = {
+    name: String(draft.name || ''),
+    email: String(draft.email || ''),
+    phone: String(draft.phone || '')
+  };
+  const logout = document.getElementById('clientLogoutBtn');
+  if (logout) logout.classList.add('hidden');
+  app.innerHTML =
+    '<section class="panel login-card"><div class="eyebrow">SECURE CLIENT ACCESS</div>' +
+    '<h1 class="client-name">Create account / Sign in</h1>' +
+    '<p class="muted small">Use your own email address. We will send a 6-digit verification code. No password or private client link is needed.</p>' +
+    '<form id="clientOtpStartForm">' +
+    '<div class="field"><label for="clientSignupName">Full name</label><input id="clientSignupName" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Your full name" value="' + esc(pendingSignup.name) + '"></div>' +
+    '<div class="field"><label for="clientSignupPhone">Mobile number</label><input id="clientSignupPhone" type="tel" inputmode="tel" autocomplete="tel" minlength="10" maxlength="20" pattern="[+]?[0-9][0-9 ()-]{8,18}" required placeholder="10-digit mobile number" value="' + esc(pendingSignup.phone) + '"></div>' +
+    '<div class="field"><label for="clientSignupEmail">Email / Gmail</label><input id="clientSignupEmail" type="email" autocomplete="email" maxlength="254" required placeholder="you@gmail.com" value="' + esc(pendingSignup.email) + '"></div>' +
+    '<div id="clientCaptcha" style="margin:14px 0"></div>' +
+    '<button class="primary-btn" id="sendClientOtpBtn" type="submit">SEND EMAIL OTP</button>' +
+    '<p id="clientLoginError" class="negative small" role="alert">' + esc(error) + '</p>' +
+    '</form><p class="helper muted">By continuing, you confirm that you control this email address. Access to client data remains subject to AlphaEdge approval.</p></section>';
+  mountClientCaptcha();
+}
+function renderOtpVerification(error = '') {
+  stopChart();
+  const email = pendingSignup?.email || '';
+  app.innerHTML =
+    '<section class="panel login-card"><div class="eyebrow">EMAIL VERIFICATION</div>' +
+    '<h1 class="client-name">Enter your 6-digit code</h1>' +
+    '<p class="muted small">We sent a one-time code to <strong>' + esc(email) + '</strong>. Check your inbox and spam folder.</p>' +
+    '<form id="clientOtpVerifyForm">' +
+    '<div class="field"><label for="clientOtpCode">EMAIL OTP</label><input id="clientOtpCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="000000"></div>' +
+    '<button class="primary-btn" id="verifyClientOtpBtn" type="submit">VERIFY EMAIL & CREATE ACCOUNT</button>' +
+    '<button class="secondary-btn" id="changeClientEmailBtn" type="button">CHANGE EMAIL</button>' +
+    '<p id="clientOtpError" class="negative small" role="alert">' + esc(error) + '</p>' +
+    '</form><p class="helper muted">The code is single-use and expires. Never share it with anyone.</p></section>';
+}
+function renderCompleteSignup(error = '') {
+  stopChart();
+  const email = pendingSignup?.email || '';
+  app.innerHTML =
+    '<section class="panel login-card"><div class="eyebrow">EMAIL VERIFIED</div>' +
+    '<h1 class="client-name">Complete your client profile</h1>' +
+    '<p class="muted small">Your email is verified. Confirm your full name and add your required mobile number to finish your client profile.</p>' +
+    '<form id="completeSignupForm">' +
+    '<div class="field"><label for="completeSignupName">Full name</label><input id="completeSignupName" type="text" minlength="2" maxlength="80" required placeholder="Your full name" value="' + esc(pendingSignup?.name || '') + '"></div>' +
+    '<div class="field"><label for="completeSignupPhone">Mobile number</label><input id="completeSignupPhone" type="tel" inputmode="tel" minlength="10" maxlength="20" pattern="[+]?[0-9][0-9 ()-]{8,18}" required placeholder="10-digit mobile number" value="' + esc(pendingSignup?.phone || '') + '"></div>' +
+    '<div class="field"><label>Verified email</label><input type="email" readonly value="' + esc(email) + '"></div>' +
+    '<button class="primary-btn" id="completeSignupBtn" type="submit">CREATE MY ACCOUNT</button>' +
+    '<p id="completeSignupError" class="negative small" role="alert">' + esc(error) + '</p>' +
+    '</form></section>';
+}
+function mountClientCaptcha() {
+  const target = document.getElementById('clientCaptcha');
+  if (!target) return;
+  if (!window.turnstile) {
+    window.addEventListener('load', mountClientCaptcha, { once: true });
+    return;
+  }
+  try {
+    if (clientCaptchaWidget !== null) window.turnstile.remove(clientCaptchaWidget);
+    clientCaptchaToken = '';
+    clientCaptchaWidget = window.turnstile.render(target, {
+      sitekey: TURNSTILE_SITE_KEY,
+      callback: token => { clientCaptchaToken = token; },
+      'expired-callback': () => { clientCaptchaToken = ''; },
+      'error-callback': () => { clientCaptchaToken = ''; }
+    });
+  } catch (error) {
+    const node = document.getElementById('clientLoginError');
+    if (node) node.textContent = 'Cloudflare verification could not load. Reload and try again.';
+  }
+}
+function authHeaders() {
+  const headers = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY };
+  if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
+  return headers;
+}
+async function requestClientOtp(event) {
+  event.preventDefault();
+  const draft = {
+    name: document.getElementById('clientSignupName').value.trim(),
+    email: document.getElementById('clientSignupEmail').value.trim().toLowerCase(),
+    phone: document.getElementById('clientSignupPhone').value.trim()
+  };
+  const errorNode = document.getElementById('clientLoginError');
+  const button = document.getElementById('sendClientOtpBtn');
+  if (draft.name.length < 2) {
+    errorNode.textContent = 'Enter your full name.';
+    return;
+  }
+  const phoneDigits = draft.phone.replace(/\D/g, '');
+  if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+    errorNode.textContent = 'Enter a valid mobile number (10–15 digits).';
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email)) {
+    errorNode.textContent = 'Enter a valid email address.';
+    return;
+  }
+  if (!clientCaptchaToken) {
+    errorNode.textContent = 'Complete the Cloudflare human verification first.';
+    return;
+  }
+  pendingSignup = draft;
+  button.disabled = true;
+  button.textContent = 'SENDING CODE…';
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: draft.email,
+      options: {
+        shouldCreateUser: true,
+        captchaToken: clientCaptchaToken
+      }
+    });
+    if (error) throw error;
+    clientCaptchaToken = '';
+    if (window.turnstile && clientCaptchaWidget !== null) window.turnstile.reset(clientCaptchaWidget);
+    renderOtpVerification();
+  } catch (error) {
+    errorNode.textContent = error.message || 'Could not send the email code. Please check the address and retry.';
+    button.disabled = false;
+    button.textContent = 'SEND EMAIL OTP';
+    clientCaptchaToken = '';
+    if (window.turnstile && clientCaptchaWidget !== null) window.turnstile.reset(clientCaptchaWidget);
+  }
+}
+async function completeClientSignup(name, phone) {
+  let response;
+  try {
+    response = await fetch(FUNCTION_URL, {
+    method: 'POST',
+    headers: authHeaders(),
+    cache: 'no-store',
+    body: JSON.stringify({ action: 'complete_signup', name, phone })
+    });
+  } catch (networkError) {
+    renderCompleteSignup('Connection interrupted. Your email is verified; recheck your details and tap CREATE MY ACCOUNT again.');
+    throw new Error('Connection interrupted. Please tap CREATE MY ACCOUNT again.');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.client || !payload.settings) {
+    const messages = {
+      email_verification_required: 'Verify your email code first.',
+      valid_name_required: 'Enter your full name.',
+      invalid_phone: 'Enter a valid mobile number (10–15 digits).',
+      email_already_linked: 'This client record is already linked to another account. Contact AlphaEdge support.',
+      client_registration_unavailable: 'We could not create your client record. Please retry.',
+      admin_use_admin_console: 'This is an administrator account. Use the admin console instead.'
+    };
+    throw new Error(messages[payload.error] || payload.error || 'Could not create your client account.');
+  }
+  client = payload.client;
+  clientId = client.id;
+  paymentSettings = payload.settings;
+  const logout = document.getElementById('clientLogoutBtn');
+  if (logout) logout.classList.remove('hidden');
+  if (client.access !== true || client.status !== 'ACTIVE') {
+    renderPending(client, paymentSettings);
+    return;
+  }
+  renderDashboard(client);
+}
+async function verifyClientOtp(event) {
+  event.preventDefault();
+  const code = document.getElementById('clientOtpCode').value.replace(/\D/g, '');
+  const errorNode = document.getElementById('clientOtpError');
+  const button = document.getElementById('verifyClientOtpBtn');
+  if (!pendingSignup?.email || !/^\d{6}$/.test(code)) {
+    errorNode.textContent = 'Enter the 6-digit code from your email.';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'VERIFYING…';
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: pendingSignup.email,
+      token: code,
+      type: 'email'
+    });
+    if (error) throw error;
+    accessToken = data.session?.access_token || '';
+    if (!accessToken) throw new Error('Email verified, but no secure session was returned. Please sign in again.');
+    await completeClientSignup(pendingSignup.name, pendingSignup.phone);
+  } catch (error) {
+    if (error.message === 'This is an administrator account. Use the admin console instead.') {
+      await supabase.auth.signOut();
+      accessToken = '';
+      renderLogin(error.message, pendingSignup);
+      return;
+    }
+    const node = document.getElementById('clientOtpError');
+    if (node) node.textContent = error.message || 'The code could not be verified. Check it and try again.';
+    const activeButton = document.getElementById('verifyClientOtpBtn');
+    if (activeButton) { activeButton.disabled = false; activeButton.textContent = 'VERIFY EMAIL & CREATE ACCOUNT'; }
+  }
+}
+async function submitCompleteSignup(event) {
+  event.preventDefault();
+  const name = document.getElementById('completeSignupName').value.trim();
+  const phone = document.getElementById('completeSignupPhone').value.trim();
+  const button = document.getElementById('completeSignupBtn');
+  const errorNode = document.getElementById('completeSignupError');
+  button.disabled = true;
+  button.textContent = 'CREATING ACCOUNT…';
+  try {
+    await completeClientSignup(name, phone);
+  } catch (error) {
+    const node = document.getElementById('completeSignupError');
+    if (node) node.textContent = error.message || 'Could not complete sign-up.';
+    const activeButton = document.getElementById('completeSignupBtn');
+    if (activeButton) { activeButton.disabled = false; activeButton.textContent = 'CREATE MY ACCOUNT'; }
+  }
+}
 function localPayment(client) {
   try {
     const raw = localStorage.getItem('ae_pay_' + client.id);
@@ -212,13 +432,10 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
       const submitResponse = await fetch(FUNCTION_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_KEY,
+          ...authHeaders(),
         },
         cache: 'no-store',
         body: JSON.stringify({
-          id: client.id,
-          token,
           action: 'submit_payment',
           method: payment.method,
           ref: payment.ref
@@ -238,6 +455,17 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
 function renderPending(client, settings) {
   if (client.status === 'PAUSED') {
     renderPaused(client);
+    return;
+  }
+  if (client.status === 'PENDING_VERIFY') {
+    stopChart();
+    app.innerHTML =
+      '<section class="panel locked-screen"><div class="lock-icon">✓</div>' +
+      '<div class="eyebrow">EMAIL VERIFIED · ACCOUNT CREATED</div><h1 class="client-name">Approval pending</h1>' +
+      '<p class="muted">Hi ' + esc(client.name) + ', your email OTP was verified and your client account is created. AlphaEdge admin must approve dashboard access before your account figures are shown.</p>' +
+      '<div class="info-row"><span class="muted">Client ID</span><strong class="mono">' + esc(client.id) + '</strong></div>' +
+      '<div class="info-row"><span class="muted">Verified email</span><strong>' + esc(client.email || '') + '</strong></div>' +
+      ticketLine(client) + '</section>';
     return;
   }
   const local = localPayment(client);
@@ -360,10 +588,10 @@ async function submitClientRequest(requestType, rawAmount, button, messageNode) 
   try {
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      headers: authHeaders(),
       cache: 'no-store',
       body: JSON.stringify({
-        id: clientId, token, action: 'submit_request',
+        action: 'submit_request',
         request_type: requestType, amount
       })
     });
@@ -393,9 +621,9 @@ async function loadClientRequestHistory() {
   try {
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      headers: authHeaders(),
       cache: 'no-store',
-      body: JSON.stringify({ id: clientId, token, action: 'list_requests' })
+      body: JSON.stringify({ action: 'list_requests' })
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(payload.requests)) {
@@ -493,35 +721,57 @@ function renderDashboard(client) {
 }
 
 async function loadClient() {
-  if (!clientId || !token) {
-    showMessage('Client link required', 'Open the personal access link shared by AlphaEdge AI support.', '↗');
-    return;
-  }
-
+  const logout = document.getElementById('clientLogoutBtn');
   try {
+    if (!accessToken) {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) { renderLogin(); return; }
+      accessToken = data.session.access_token;
+      pendingSignup = {
+        name: '',
+        email: data.session.user?.email || '',
+        phone: ''
+      };
+    }
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_KEY,
-      },
+      headers: authHeaders(),
       cache: 'no-store',
-      body: JSON.stringify({ id: clientId, token })
+      body: JSON.stringify({})
     });
-
-    let payload = {};
-    try { payload = await response.json(); } catch (_) {}
+    const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.client || !payload.settings) {
-      if (response.status === 401) {
-        showMessage('Invalid or expired client link', 'Ask AlphaEdge support to issue a fresh secure access link.', '×');
+      if (response.status === 403 && payload.error === 'client_account_not_linked') {
+        renderCompleteSignup();
+      } else if (response.status === 403 && payload.error === 'admin_use_admin_console') {
+        await supabase.auth.signOut();
+        accessToken = '';
+        renderLogin('Administrator accounts must use the separate admin console.');
+      } else if (response.status === 401 || response.status === 403) {
+        await supabase.auth.signOut();
+        accessToken = '';
+        renderLogin('This email is not linked to an active client account. Sign in or contact AlphaEdge support.');
       } else {
         showMessage('Dashboard temporarily unavailable', 'The secure dashboard service could not complete the request. Please try again later.', '!');
       }
       return;
     }
-
-    const client = payload.client;
+    client = payload.client;
+    clientId = client.id;
     paymentSettings = payload.settings;
+    pendingSignup = {
+      name: client.name || '',
+      email: client.email || '',
+      phone: client.phone || ''
+    };
+    if (logout) logout.classList.remove('hidden');
+    // A verified account created before mobile became mandatory must complete
+    // its missing phone details before the pending-account screen is shown.
+    if (!String(client.phone || '').trim()) {
+      renderCompleteSignup();
+      return;
+    }
     const localClaim = localPayment(client);
     if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref && client.payment_claimed_at) {
       renderVerification(client, localClaim, Number(localClaim.amount) || 0);
@@ -534,9 +784,49 @@ async function loadClient() {
     renderDashboard(client);
   } catch (error) {
     console.error('Dashboard load failed:', error);
-    showMessage('Connection error', 'Check your internet connection and reload this page.', '!');
+    const detail = error && error.message ? String(error.message).slice(0, 180) : 'Unknown browser error';
+    if (!accessToken) {
+      renderLogin('Authentication service unavailable. Reload and try again. (' + detail + ')');
+    } else {
+      stopChart();
+      app.innerHTML =
+        '<section class="panel error-screen"><div class="lock-icon">!</div>' +
+        '<h2>Dashboard could not finish loading</h2>' +
+        '<p class="muted">Your sign-in may still be valid. Check your connection and retry. Technical detail: ' + esc(detail) + '</p>' +
+        '<button class="primary-btn" id="retryDashboardBtn" type="button">RETRY DASHBOARD</button></section>';
+      const retry = document.getElementById('retryDashboardBtn');
+      if (retry) retry.addEventListener('click', () => {
+        retry.disabled = true;
+        retry.textContent = 'RETRYING…';
+        loadClient();
+      });
+    }
   }
 }
+
+document.addEventListener('submit', event => {
+  if (!event.target) return;
+  if (event.target.id === 'clientOtpStartForm') requestClientOtp(event);
+  else if (event.target.id === 'clientOtpVerifyForm') verifyClientOtp(event);
+  else if (event.target.id === 'completeSignupForm') submitCompleteSignup(event);
+});
+document.addEventListener('click', event => {
+  if (event.target && event.target.id === 'changeClientEmailBtn') {
+    renderLogin('', pendingSignup || {});
+  }
+});
+
+const logoutButton = document.getElementById('clientLogoutBtn');
+if (logoutButton) logoutButton.addEventListener('click', async () => {
+  await supabase.auth.signOut();
+  accessToken = '';
+  clientId = '';
+  client = null;
+  paymentSettings = null;
+  if (logoutButton) logoutButton.classList.add('hidden');
+  pendingSignup = null;
+  renderLogin('You have signed out.');
+});
 
 loadClient();
 })();

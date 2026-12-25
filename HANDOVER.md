@@ -29,6 +29,7 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 |---|---|
 | `index.html`, `app.js`, `style.css`, `charts.js` | Client terminal, monochrome responsive visual layer, vanilla-canvas market charts, request forms and client-side states |
 | `admin.html` | Supabase Auth admin sign-in, client management, private-link issuance/rotation, payment settings and request review |
+| `investor-preview.html`, `investor-preview.js`, `investor-preview.css` | Public investor product overview and read-only synthetic replay showcase; no investor login, investment solicitation, or live data |
 | `terms.html` | Public terms page; draft wording requires legal review before commercial use |
 | `vercel.json` | Clean routes and no-store cache headers |
 | `supabase/migrations/` | Database schema, RLS, role bootstrap, token security, payment settings and request workflow |
@@ -43,7 +44,9 @@ The frontend is static HTML, CSS and JavaScript hosted on Vercel. No npm build s
 - `/d?id=CLIENT_ID&t=PRIVATE_TOKEN` — private client dashboard.
 - `/a-x7k2` — admin console.
 - `/terms` — terms page.
-- `/api/bars?symbol=NIFTY&tf=1d` — delayed bars JSON; supported symbols: NIFTY, BANKNIFTY, BTCUSDT, ETHUSDT; supported timeframes: 5m, 15m, 1h, 1d.
+- `/api/bars?symbol=NIFTY&tf=1d` — synthetic fixture JSON only; `executionEligible` is always false.
+- `/investor-preview` — public product overview, build-status disclosures, roadmap and synthetic replay showcase.
+- `/investor-demo` — private owner-only paper simulator and replay workbench.
 
 The private client URL is a bearer credential. Anyone who obtains a valid link may access that client's permitted dashboard data. Keep links private and rotate a link immediately if it is exposed or lost.
 
@@ -132,9 +135,14 @@ No payment gateway, webhook, automatic payment verification, refund automation o
 
 - Dashboard figures are admin-maintained records; they are not automatically sourced or independently audited.
 - The capital curve is illustrative account data, not a live market chart.
-- `/api/bars` provides allowlisted OHLCV bars from Binance (crypto) or Yahoo Finance (indices), with a 60-second in-process cache and per-instance IP rate limiting. Every response is marked `delayed: true`; provider data is not guaranteed real-time or suitable for execution.
-- If an upstream provider is unavailable or returns invalid data, the endpoint serves committed `data/bars/*.json` sample bars with `source: "fallback"`. These fallback bars are seeded illustrative data, not historical market records. API availability and provider terms/limits may change.
-- No trade execution, custody of funds, automated investment management, verified exchange feed, or automated payout exists in this release.
+- `/api/bars` now serves only committed synthetic fixtures. It has no Yahoo Finance or Binance network requests and always returns `source: illustrative` with `executionEligible: false`. The server-side paper worker also fails closed with `MARKET_DATA_APPROVED=false`.
+- The private `/investor-demo` simulator is now owner-only: the frontend requires the designated admin role and exact owner email, while the staged RLS migration restricts read/insert/update to that same owner identity and requires `client_id is null`. Client and investor accounts are not eligible. The staged server worker now independently checks the Supabase Auth user email through the Auth Admin endpoint and rejects every non-admin, client-linked, investor, or unverifiable account before processing; this duplicates the owner boundary because its service-role key bypasses RLS. The worker remains disabled by `MARKET_DATA_APPROVED=false`.
+- Both the private simulator and client-facing chart renderer load only committed `data/bars/*.json` fixtures. The private simulator reads the files directly; the client charts read the same fixtures directly; neither calls `/api/bars` or any external provider. The API route is also fixture-only. These sequences are synthetic illustrations, not verified historical or live market data. The owner engine replays each fixture once and then advances only when unseen fixture candles exist.
+- The new public `/investor-preview` page presents product architecture, current build status, synthetic replay, open regulatory/data/partner gates, and a staged roadmap. It contains no customer, revenue, backtest, partnership or approval claim that has not been verified.
+- The owner-only terminal includes an isolated replay lab that does not write to the saved account, plus a backup-before-reset action for the saved synthetic paper account. Reset is explicit and requires confirmation.
+- Synthetic fixture timestamps are treated as replay sequence markers by the simulator; they are not compared with the wall clock or represented as exchange timestamps. The replay engine uses deterministic bar order, adverse fills, 0.05% per-side fee and slippage assumptions, 0.5% virtual risk sizing, ATR-based stops and a 2R target. These are software-test mechanics, not evidence of profitability.
+- India retail-algo readiness is a future partner-led workstream. No SEBI registration, exchange approval, broker empanelment, data rights or signed partnership is claimed. See the investor preview and its linked official SEBI/NSE references; obtain qualified legal review before commercial or customer-facing use.
+- Synthetic replay can create simulated positions and P&L only. It does not submit broker/exchange orders, custody funds, connect credentials, or provide investment management.
 - `charts.js` adds a vanilla-canvas candlestick terminal with a watchlist, 5m/15m/1h/1d timeframe controls, EMA 20 and VWAP overlays, mobile Chart/Watchlist/Stats tabs and a three-column desktop layout.\n- Market-chart timestamps are Unix seconds and are converted to milliseconds for JavaScript Date labels. Every chart is labelled `DELAYED · ILLUSTRATIVE`; if the bars API fails or returns a non-OK response, the client retries the committed symbol fixture directly. This remains sample/reference data, not verified market history or execution data.
 - No trade execution, custody of funds, automated investment management, market feed, or automated payout exists in this release.
 - The portal is an account-information and request-management interface.
@@ -176,7 +184,8 @@ Checks include:
 - Client JavaScript syntax.\n- Market chart renderer JavaScript syntax and required UI/data-fallback markers.\n- Monochrome design-token and chart-badge markers.
 - Bars API JavaScript syntax.
 - Admin inline JavaScript syntax.
-- Vercel route configuration, including `/api/bars`.
+- Vercel route configuration, including `/api/bars`, `/investor-demo` and `/investor-preview`.
+- Investor preview, replay-engine and owner backup/reset syntax and static guardrails.
 - Committed fallback data schema for all 16 symbol/timeframe combinations.
 - Client request-history feature markers.
 - Scheduled/manual HTTP 200 checks for `/d`, `/a-x7k2`, `/terms`, `/app.js`, and `/style.css`, plus a bars JSON response-shape check.
@@ -274,3 +283,96 @@ This is a technical handover of the current implementation, not a claim that the
 - Worker checks account profile role and active client access before processing. It uses optimistic updated_at checks before committing snapshots to avoid overwriting a concurrent browser save. Each invocation processes up to 25 oldest-updated accounts, rotates fairly as snapshots are committed, and uses a maximum 5-minute global lease.
 - Market feed is Yahoo Finance for indices and Binance public klines for crypto; this is delayed/unverified provider data, not an execution-grade feed. The worker only uses 1h completed candles. No broker orders, real funds, deposits, payments or custody.
 - **Not activated:** migration is staged in this PR only; Edge Function is not deployed; no worker secret configured; no cron/pg_net scheduler installed; no recurring job exists. Do not deploy/schedule until SQL migration is reviewed/applied, Deno function is validated, secret is configured by the project owner, feed/provider terms are reviewed, and acceptance tests pass.
+
+
+## 19. Paper engine safety re-audit — 24 December 2026
+
+- Current safety PR: https://github.com/foryourtravel17-alt/alphaedge-ai/pull/6 (draft; no merge or production deploy).
+- The deterministic shared engine now rejects non-number OHLCV inputs, normalizes candles by sorting and de-duplicating timestamps, and requires valid OHLC bounds before strategy calculations.
+- Paper sizing now includes estimated round-trip fees and slippage, the configured per-trade risk budget, and a cash-only notional ceiling using remaining virtual equity after existing open-position notional. No leverage is modelled.
+- Added deterministic identity helpers for event keys and symbol/timeframe position keys, plus data eligibility checks that require delayed provider metadata, at least 25 valid bars, a completed latest candle, and a maximum age of three timeframe intervals. Fallback/illustrative data is rejected.
+- Node-native CI on PR #6 commit `c56ac11b9bd9566c16ac1f17ed71e3e31e10669f` passed: `static-smoke` and `paper-engine-tests`; production-route reachability is skipped on pull-request events. The latest branch head may advance after this recorded CI run; re-check CI before merge.
+- Read-only production audit found RLS enabled on `ae_paper_accounts`, `ae_paper_trade_events`, and `ae_paper_worker_lock`. Authenticated users have owner-scoped read/write policies on paper accounts; event rows have owner-read only; lock table has no authenticated policies. Worker claim/commit/release RPCs are restricted to `service_role` by the migration.
+- **Production scheduler finding:** an active `alphaedge-paper-worker-hourly` job was present in `cron.job` (job 1, `5 * * * *`). It was deactivated with `cron.alter_job(1, active := false)` and verified `active = false`. One recent cron invocation was recorded as succeeded; this only confirms the scheduled SQL ran, not that every account or market feed was processed correctly.
+- **Worker release blocker:** the deployed worker's current source has no maximum-age rejection for the latest completed provider candle. It can therefore bootstrap a first account from old but syntactically valid bars. Its completed-candle filter also adds an extra one-hour delay (`bar.time + 3600 <= now - 3600`). Its server-side sizing does not cap aggregate notional by remaining virtual equity, unlike the browser engine safety changes in PR #6. Do not re-enable the cron until these worker-specific issues are fixed and tested.
+- Data feeds remain Yahoo Finance for index symbols and Binance public klines for crypto. They are delayed/unverified provider data; provider terms, availability, session gaps, rate limits and costs have not been independently approved as a reliable scheduled strategy input. The worker currently uses 1h only.
+- No production market data or paper-account state was modified during this re-audit. No roles, auth identities, or RLS policies were changed. No broker integration, live orders, real funds, deposits, custody, payouts, payments or performance claims are enabled.
+
+
+## 20. Browser/server sizing parity and worker idempotency — 24 December 2026
+
+- Updated the browser paper terminal to size new positions from realized virtual equity only, matching the conservative server-worker policy. Unrealized P&L remains a display metric and cannot increase new position size.
+- Browser sizing now applies adverse entry slippage before computing fee/slippage-inclusive per-unit risk, matching the worker's entry-fill order. Both paths enforce the 0.5% risk budget and remaining cash-notional ceiling across open positions.
+- Worker OPEN/CLOSE ledger keys now use stable user + symbol + timeframe + candle-close + event-type identity rather than random position IDs for event identity. This makes retries on the same candle deterministic; the SQL commit remains transactional with the account snapshot and uses the unique (user_id,event_key) constraint.
+- Worker candle ingestion now collapses duplicate timestamps before processing. The existing completed-candle maximum-age guard remains in place.
+- Added Node-native coverage for realized-only sizing equity and deterministic event-key identity; CI static guardrails now assert the worker event identity, candle deduplication, freshness and sizing contract.
+- Changes are on feature/paper-engine-safety-v2, continuing draft PR #6. Latest CI run is being checked; do not merge or deploy production until all checks pass and the data-provider blocker is resolved.
+- Index data still uses an unofficial Yahoo Finance endpoint. Provider terms, service-level reliability, rate limits and cost are not verified. Hourly scheduling stays inactive; no cron, Edge Function or production data changes were made in this step.
+
+
+## 21. Zero-budget market-data policy — 24 December 2026
+
+- User approved a hard market-data budget of ₹0/month and requested provider comparison only; no provider purchase, subscription, account creation, token generation or activation is authorised.
+- Provider review: Upstox Analytics Token is free but its published policy restricts market data and virtual paper trading to the account holder's private use and prohibits showing it to other users. ICICI Direct Breeze is free for eligible account holders, but ICICI states Breeze is for individual/personal use and third-party app integration for trading is prohibited. NSE's free MCP offering is informational/learning and not intended for commercial products or real-time trading; NSE data policy restricts distribution to virtual trading/simulation platforms. These are not cleared sources for AlphaEdge's multi-user investor dashboard.
+- API now labels Yahoo index candles as `unverified`, labels Binance candles as `provider`, and marks every fetched/fallback response `executionEligible:false`. The investor dashboard may show provider/fallback source labels but cannot process new paper entries from these feeds; UI explicitly says provider not approved for multi-user paper execution. Fallback data remains illustrative only.
+- Server paper worker now fails closed with HTTP 503 `market_data_not_approved` until the owner-approved feed is cleared for the exact multi-user virtual-paper use. `MARKET_DATA_APPROVED` remains false. Hourly cron remains inactive.
+- CI adds static assertions for browser execution gating and worker fail-closed policy. No data provider connected, no credentials requested, no purchase, no activation, no production deployment, and no production data changes.
+- Next viable route at ₹0: use deterministic synthetic fixtures for strategy/engine regression tests and a private-only, owner-operated sandbox if a provider's terms explicitly allow it. Do not use personal broker API credentials as a shared feed for investor clients. A genuine client-facing NIFTY/BANKNIFTY paper simulator requires written permission/appropriate data rights or a regulator-approved alternative; if none exists at ₹0, keep index paper execution disabled.
+
+- Final market-data fail-closed CI validation requested after the latest workflow guardrail adjustment; do not treat the earlier CI success as verification of the new provider gate until the latest run completes.
+
+
+## 22. Worker ledger input validation and release gates — 24 December 2026
+
+- The staged `ae_paper_worker_claim` rejects null or out-of-range leases (15–300 seconds).
+- The staged commit RPC rejects null lock/account identifiers, non-object state, malformed positions/history/lastBar containers, non-array event batches, account snapshots over 256 KiB, and event batches over 512 KiB.
+- Ledger batches are limited to 200 events. Each event must have a bounded non-empty key, supported event type/symbol/timeframe, a positive integer timestamp within PostgreSQL bigint range, and an object payload. Invalid batches fail atomically rather than being silently filtered.
+- Added Node-native source assertions for these SQL guards. These are source-contract checks, not a substitute for running the migration against a disposable PostgreSQL/Supabase test database.
+- The scheduled AlphaEdge engineering automation remains enabled hourly and was manually run again on 24 December 2026. The latest continuation is still restricted to the feature branch and draft PR #6.
+- Do not activate the production hourly worker. The production Edge Function is still the older deployed version; the approved multi-user data source gate remains closed (`MARKET_DATA_APPROVED=false`), and the cron job remains inactive.
+- No production SQL migration, worker deployment, RLS/auth change, data mutation, merge, or Vercel production deployment was performed.
+- Release checks on commit `c6027e9` passed: AlphaEdge smoke checks and Render static-bundle smoke. The later SQL hardening commits require fresh verification. Vercel currently reports an account build-rate-limit failure, not a code-test result.
+
+
+## 23. PostgreSQL worker migration integration tests — 24 December 2026
+
+- Added a GitHub Actions PostgreSQL 17 service workflow that bootstraps a minimal Supabase-compatible schema, applies the staged worker ledger and owner-only RLS migrations, and exercises the worker RPCs against a real disposable database.
+- The harness now starts from the existing worker-lock and trade-event table shape, including the pre-existing event-read policy. This specifically tests an upgrade over the production-style schema rather than only a fresh install.
+- Made the staged ledger migration drop/recreate its owner-read policy so reapplying the policy definition does not fail when that policy already exists.
+- Integration coverage includes null/oversized lease rejection, exclusive lock claim, successful account/event commit, duplicate-event idempotency, stale `updated_at` compare-and-swap rejection, invalid event rejection, 200-event batch cap, atomic no-partial-insert behavior, exact-owner RLS read and token-matched lock release.
+- Added a Deno type-check step for the staged Edge Function in the same CI workflow. The shell runner is available as `bash scripts/test-paper-worker-sql.sh` against a disposable PostgreSQL database.
+- Production remains unchanged. Read-only audit on 24 December confirms the existing production event table columns and constraints, existing event-owner read policy, RLS enabled on paper accounts/events/worker lock, and `alphaedge-paper-worker-hourly` inactive.
+- Production worker RPCs are still the older, less strict definitions; the deployed Edge Function is version 2 and lacks the staged designated-owner and market-data fail-closed guards.
+- The owner-only RLS migration is a breaking access change: it removes client/investor/demo access to paper-account snapshots. Do not apply it until the owner explicitly confirms that client/investor paper accounts should remain disabled.
+- Market data remains unapproved for multi-user paper execution at the ₹0/month budget. `MARKET_DATA_APPROVED=false`; no scheduler activation or real-money execution is permitted.
+
+
+## 24. Worker migration and Deno verification — latest CI pass, 24 December 2026
+
+- Added strict Deno type-checking for `supabase/functions/paper-worker/index.ts`. The check exposed three compile-time issues (implicit reduce callback types and an overly broad signal-side type); all were corrected with explicit types.
+- The staged worker ledger migration now drops/recreates the existing `ae_paper_trade_events_owner_read` policy before recreating it. The PostgreSQL harness starts with the existing production-style lock/event tables and policy to verify the upgrade path.
+- Latest checked commit: `dc8d3487ec195c96c170675ea54c9d648b1f3768`.
+- GitHub Actions on this exact commit: AlphaEdge static smoke and paper-engine tests passed; Render static bundle smoke passed; Deno type-check plus PostgreSQL 17 migration/RPC/RLS integration tests passed.
+- Vercel still reports `build-rate-limit`; no Vercel deployment is confirmed.
+- Production remains unchanged: the hourly cron is inactive; the deployed worker remains version 2; production RPCs still use the older permissive event-validation definitions; production migration history does not include the staged owner-only `20261224150000` migration.
+- The owner-only RLS migration would revoke current client/investor/demo access to paper-account snapshots. It remains staged pending explicit product-scope approval. Multi-user paper execution remains blocked by the absence of an approved data provider at the ₹0/month budget.
+
+
+## 25. Production worker containment and RPC hardening — 24 December 2026
+
+- Applied Supabase migration `20261224054613_harden_paper_worker_ledger_events` to production after the exact staged SQL and Deno source passed the PostgreSQL 17 integration workflow.
+- Verified the production worker claim/commit/release RPC definitions now reject null/out-of-range leases, malformed state and events, oversized payloads, invalid timestamps, stale account versions, and event batches over 200; event writes remain unique by (user_id,event_key).
+- Deployed `paper-worker` Edge Function version 3 from the Deno-checked branch source. It now checks the exact designated owner and has a hard `MARKET_DATA_APPROVED=false` gate that returns HTTP 503 before any database or provider request.
+- Verified after deployment: Edge Function is ACTIVE version 3; `alphaedge-paper-worker-hourly` remains inactive; production account RLS policies are unchanged and still include the existing client/investor/admin paths.
+- This is a safety containment deployment, not activation of scheduled paper trading. No account snapshots or trade-event rows were modified, no worker run was initiated, and no scheduler was enabled.
+- The owner-only account RLS migration remains unapplied because it would remove client/investor/demo paper-account access. Do not apply until the owner confirms the intended account-access model.
+- Production market-data approval remains closed. Multi-user paper execution is not available until a lawful provider with redistribution/simulation rights, freshness, reliability and cost is approved. Vercel build-rate limit and final hosted browser acceptance remain outstanding.
+
+
+## 12. Latest paper-engine hardening review — 24 December 2026
+
+- Added a fail-closed checkpoint-coverage guard. If a saved candle checkpoint has rolled out of the fetched history window, the owner simulator marks that market `GAP` and does not silently skip unseen candles; the server worker rejects that account batch rather than advancing its checkpoint.
+- Added Node-native regression coverage for checkpoint coverage, server-worker rejection and the dashboard gap state. CI must pass on the exact head before this change is considered verified.
+- Scheduled-worker assessment: Supabase documents `pg_cron` + `pg_net` invoking Edge Functions, with Vault-backed secrets recommended. The current job remains inactive. The worker still hard-returns 503 while `MARKET_DATA_APPROVED=false`.
+- Provider rights review: Yahoo Finance states that its data must not be redistributed and is informational, not intended for trading/investing; its terms also restrict automated collection without prior permission. Binance's API Market Data Terms dated 4 December 2026 provide a non-commercial licence and expressly exclude commercial use absent a separate written enterprise licence; they also prohibit integration into commercial customer-facing trading-bot platforms. Neither current source is approved for AlphaEdge's multi-user product. Synthetic fixtures remain the only enabled data path.
+- No production deployment, migration, RLS/auth change, cron activation, client identity change or account-data modification was performed in this review.
