@@ -2,9 +2,9 @@ name: AlphaEdge smoke checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/**']
   workflow_dispatch:
   schedule:
     - cron: '30 3 * * *'
@@ -135,10 +135,27 @@ jobs:
           NODE
           node -e "const v=require('./vercel.json'); if(!v.functions||!v.functions['api/bars.js']||!v.functions['api/bars.js'].includeFiles) throw new Error('includeFiles missing')"
 
+      - name: Check dual client entry routes and Telegram-only support
+        run: |
+          node --test tests/client-entry-routing.test.js
+          ! grep -E 'SUPPORT_WHATSAPP|wa.me/|WhatsApp' app.js admin.html terms.html index.html README.md HANDOVER.md
+          test "$(grep -o 'WhatsApp' COMMERCIAL.md | wc -l)" -eq 1
+          grep -q 'SUPPORT_TELEGRAM = .@alphaedge_clientcare.' app.js
+          grep -q 'verify_jwt = false' supabase/config.toml
+          grep -q 'verify_jwt = true' supabase/config.toml
+
       - name: Check client request history feature
         run: |
           grep -q 'payload.action === "list_requests"' supabase/functions/client-dashboard/index.ts
           grep -q 'MY REQUESTS' app.js
+          grep -q 'Admin-reported P&amp;L' app.js
+          grep -q 'Reported win rate' app.js
+          grep -q 'not independently verified trading results' app.js
+          grep -q "SUPPORT_TELEGRAM = '@alphaedge_clientcare'" app.js
+          grep -q "const url = 'https://t.me/'" app.js
+          grep -q 'Telegram Support @alphaedge_clientcare' index.html
+          ! grep -q 'wa.me/' app.js
+          ! grep -q 'LIVE EXPERIENCE' app.js
           grep -q 'refreshRequestsBtn' app.js
           if grep -q 'Recent activity' app.js; then
             echo "Internal activity feed must not appear in the client dashboard."

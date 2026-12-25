@@ -4,15 +4,26 @@
 
 const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
-const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard-auth';
-const SUPPORT_WHATSAPP = ''; // CHANGE: Set the AlphaEdge support number with country code, digits only.
+const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard';
+const FUNCTION_AUTH_URL = SUPABASE_URL + '/functions/v1/client-dashboard-auth';
+const SUPPORT_TELEGRAM = '@alphaedge_clientcare';
 const USDT_INR_RATE = 83;
 const TURNSTILE_SITE_KEY = '0x4AAAAAAG-jk-XtTMqhyCCS';
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
+
+/* ---- ENTRY ROUTER ---- */
+const params = new URLSearchParams(window.location.search);
+const LINK_ID = params.get('id') || '';
+const LINK_TOKEN = params.get('t') || '';
+const IS_LINK_FLOW = LINK_ID !== '' && LINK_TOKEN !== '';
+let clientId = LINK_ID;
+let token = LINK_TOKEN;
+let sb = null;
+if (!IS_LINK_FLOW && window.supabase) {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+}
 const app = document.getElementById('app');
-let clientId = '';
 let accessToken = '';
 let clientCaptchaToken = '';
 let clientCaptchaWidget = null;
@@ -127,10 +138,22 @@ function mountClientCaptcha() {
     if (node) node.textContent = 'Cloudflare verification could not load. Reload and try again.';
   }
 }
-function authHeaders() {
+async function apiPost(payload) {
   const headers = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY };
-  if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
-  return headers;
+  let url = FUNCTION_URL;
+  const body = { ...payload };
+  if (IS_LINK_FLOW) {
+    body.id = LINK_ID;
+    body.token = LINK_TOKEN;
+  } else {
+    url = FUNCTION_AUTH_URL;
+    if (!sb) throw new Error('Email sign-in is unavailable in this browser.');
+    const { data, error } = await sb.auth.getSession();
+    if (error) throw error;
+    const at = data && data.session && data.session.access_token;
+    if (at) headers.Authorization = 'Bearer ' + at;
+  }
+  return fetch(url, { method: 'POST', headers, cache: 'no-store', body: JSON.stringify(body) });
 }
 async function requestClientOtp(event) {
   event.preventDefault();
@@ -162,7 +185,7 @@ async function requestClientOtp(event) {
   button.disabled = true;
   button.textContent = 'SENDING CODE…';
   try {
-    const { error } = await supabase.auth.signInWithOtp({
+    const { error } = await sb.auth.signInWithOtp({
       email: draft.email,
       options: {
         shouldCreateUser: true,
@@ -184,12 +207,7 @@ async function requestClientOtp(event) {
 async function completeClientSignup(name, phone) {
   let response;
   try {
-    response = await fetch(FUNCTION_URL, {
-    method: 'POST',
-    headers: authHeaders(),
-    cache: 'no-store',
-    body: JSON.stringify({ action: 'complete_signup', name, phone })
-    });
+    response = await apiPost({ action: 'complete_signup', name, phone });
   } catch (networkError) {
     renderCompleteSignup('Connection interrupted. Your email is verified; recheck your details and tap CREATE MY ACCOUNT again.');
     throw new Error('Connection interrupted. Please tap CREATE MY ACCOUNT again.');
@@ -229,7 +247,7 @@ async function verifyClientOtp(event) {
   button.disabled = true;
   button.textContent = 'VERIFYING…';
   try {
-    const { data, error } = await supabase.auth.verifyOtp({
+    const { data, error } = await sb.auth.verifyOtp({
       email: pendingSignup.email,
       token: code,
       type: 'email'
@@ -240,7 +258,7 @@ async function verifyClientOtp(event) {
     await completeClientSignup(pendingSignup.name, pendingSignup.phone);
   } catch (error) {
     if (error.message === 'This is an administrator account. Use the admin console instead.') {
-      await supabase.auth.signOut();
+      await sb.auth.signOut();
       accessToken = '';
       renderLogin(error.message, pendingSignup);
       return;
@@ -277,21 +295,9 @@ function localPayment(client) {
   }
 }
 
-function whatsappUrl(message) {
-  const text = encodeURIComponent(message);
-  const number = String(SUPPORT_WHATSAPP || '').replace(/\D/g, '');
-  return number
-    ? 'https://wa.me/' + number + '?text=' + text
-    : 'https://wa.me/?text=' + text;
-}
-
-function supportButton(message, label = 'WHATSAPP SUPPORT') {
-  const number = String(SUPPORT_WHATSAPP || '').replace(/\\D/g, '');
-  if (!number) {
-    return '<div class="notice">Support contact is not configured yet. Please use the contact details shared directly by AlphaEdge.</div>';
-  }
-  return '<a class="primary-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="' +
-    esc(whatsappUrl(message)) + '">' + esc(label) + '</a>';
+function supportButton(message, label = 'OPEN TELEGRAM SUPPORT') {
+  const url = 'https://t.me/' + SUPPORT_TELEGRAM.replace(/^@/, '') + '?text=' + encodeURIComponent(message);
+  return '<a class="support-btn primary-btn" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>';
 }
 
 function ticketLine(client) {
@@ -330,7 +336,7 @@ function renderVerification(client, payment, amount) {
   const ref = payment.ref || payment.payment_ref || '';
   const method = payment.method || payment.payment_method || 'PAYMENT';
   const ticket = client.ticket || 'N/A';
-  const message = 'Payment ' + money(amount) + ' | ID: ' + client.id + ' | Ref: ' + ref + ' | Ticket: ' + ticket + ' — screenshot attached.';
+  const message = 'Payment ' + money(amount) + ' | ID: ' + client.id + ' | Ref: ' + ref + ' | Ticket: ' + ticket + ' — sending screenshot now.';
   app.innerHTML =
     '<section class="panel locked-screen"><div class="lock-icon">✓</div>' +
     '<div class="eyebrow">PAYMENT CLAIM RECEIVED</div><h1 class="client-name">Verification pending</h1>' +
@@ -429,18 +435,7 @@ function renderPayment(client, settings, amount = Number(settings.price_starter)
       return;
     }
     try {
-      const submitResponse = await fetch(FUNCTION_URL, {
-        method: 'POST',
-        headers: {
-          ...authHeaders(),
-        },
-        cache: 'no-store',
-        body: JSON.stringify({
-          action: 'submit_payment',
-          method: payment.method,
-          ref: payment.ref
-        })
-      });
+      const submitResponse = await apiPost({ action: 'submit_payment', method: payment.method, ref: payment.ref });
       payment.serverSaved = submitResponse.ok;
       localStorage.setItem('ae_pay_' + client.id, JSON.stringify(payment));
     } catch (error) {
@@ -586,15 +581,7 @@ async function submitClientRequest(requestType, rawAmount, button, messageNode) 
   button.textContent = 'SUBMITTING…';
   messageNode.textContent = '';
   try {
-    const response = await fetch(FUNCTION_URL, {
-      method: 'POST',
-      headers: authHeaders(),
-      cache: 'no-store',
-      body: JSON.stringify({
-        action: 'submit_request',
-        request_type: requestType, amount
-      })
-    });
+    const response = await apiPost({ action: 'submit_request', request_type: requestType, amount });
     let result = {};
     try { result = await response.json(); } catch (_) {}
     if (!response.ok || !result.request || !result.request.id) {
@@ -619,12 +606,7 @@ async function loadClientRequestHistory() {
   if (!container) return;
   container.innerHTML = '<p class="muted small">Loading your requests…</p>';
   try {
-    const response = await fetch(FUNCTION_URL, {
-      method: 'POST',
-      headers: authHeaders(),
-      cache: 'no-store',
-      body: JSON.stringify({ action: 'list_requests' })
-    });
+    const response = await apiPost({ action: 'list_requests' });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(payload.requests)) {
       throw new Error(payload.error || 'Request history is temporarily unavailable.');
@@ -673,31 +655,32 @@ function renderDashboard(client) {
       '<g fill="#9ab4ca" opacity=".18"><path d="M8 45H350M8 90H350M8 135H350M8 180H350"/></g>' +
       '<g class="candle-set" stroke-linecap="round"><path d="M28 92v44m-6-30h12v17H22zM66 65v54m-6-37h12v18H60zM104 78v48m-6-31h12v18H98zM164 45v62m-6-42h12v22h-12zM238 36v57m-6-38h12v20h-12zM320 10v62m-6-40h12v22h-12z" stroke="#6ee7c7" stroke-width="2" fill="rgba(83,220,184,.2)"/></g>' +
       '<circle class="chart-beacon" cx="348" cy="17" r="5" fill="#a3ffe6"/><circle class="chart-beacon-halo" cx="348" cy="17" r="12" fill="none" stroke="#5ce1c0" stroke-width="1.5"/></svg>' +
-      '<div class="art-caption">ALPHAEDGE <span>LIVE EXPERIENCE</span></div></div></section>' +
-    '<section class="terminal-section-head"><div><div class="eyebrow">ALPHAEDGE SIGNATURE</div><h2>Your portfolio at a glance</h2></div><span class="terminal-data-note">PRECISION • PERFORMANCE • PROGRESS</span></section>' +
+      '<div class="art-caption">ALPHAEDGE <span>ACCOUNT OVERVIEW</span></div></div></section>' +
+    '<section class="terminal-section-head"><div><div class="eyebrow">ALPHAEDGE SIGNATURE</div><h2>Your account overview</h2></div><span class="terminal-data-note">PRECISION • PERFORMANCE • PROGRESS</span></section>' +
     '<section class="panel account-hero">' +
       '<div class="hero-row"><div><div class="eyebrow">CLIENT PERFORMANCE</div>' +
       '<h1 class="client-name">' + esc(client.name) + '</h1></div>' +
       '<span class="' + statusClass(client.status) + '">' +
       esc(String(client.status).replaceAll('_', ' ')) + '</span></div>' +
       '<div class="divider"></div>' +
-      '<div class="hero-row"><div><div class="metric-label">Today\'s P&amp;L</div>' +
+      '<div class="hero-row"><div><div class="metric-label">Admin-reported P&amp;L</div>' +
       '<div class="metric-value ' + (pnl >= 0 ? 'positive' : 'negative') + '">' + money(pnl) + '</div></div>' +
-      '<div style="text-align:right"><div class="metric-label">Account capital</div>' +
+      '<div style="text-align:right"><div class="metric-label">Recorded account capital</div>' +
       '<div class="metric-value">' + money(client.capital) + '</div>' +
       '<div class="metric-foot small">' + esc(client.plan) + ' PLAN</div></div></div>' +
     '</section>' +
     '<section class="stats-grid">' +
 
-      '<div class="stat-card"><div class="stat-label">Win rate</div><div class="stat-value">' + number(client.win_rate) + '%</div></div>' +
-      '<div class="stat-card"><div class="stat-label">Total trades</div><div class="stat-value">' + number(client.trades) + '</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Reported win rate</div><div class="stat-value">' + number(client.win_rate) + '%</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Recorded trades</div><div class="stat-value">' + number(client.trades) + '</div></div>' +
     '</section>' +
+    '<p class="helper muted" style="margin:12px 0 0">Account figures (capital, P&amp;L, win rate, trade count and curve) are maintained by AlphaEdge administrators. They are not independently verified trading results and are not generated by live market data or automatic live trading. This portal does not execute trades or hold client funds.</p>' +
     renderCurve(client.curve) +
     renderAccountActions(client) +
     '<section class="panel"><div class="panel-head"><strong>MY REQUESTS</strong><button type="button" class="secondary-btn" id="refreshRequestsBtn">REFRESH</button></div>' +
     '<p class="muted small">Track your withdrawal and capital request status here.</p>' +
     '<div id="clientRequestHistory" aria-live="polite"><p class="muted small">Loading your requests…</p></div></section>' +
-    '<p class="helper muted" style="text-align:center;padding:4px 10px">Your account overview and activity are presented by AlphaEdge in one private client space.</p>';
+    '<p class="helper muted" style="text-align:center;padding:4px 10px">Account information is maintained by AlphaEdge and shown in one private client space.</p>';
 
   drawCurve(client.curve);
   loadClientRequestHistory();
@@ -720,8 +703,25 @@ function renderDashboard(client) {
   });
 }
 
-async function loadClient() {
-  const logout = document.getElementById('clientLogoutBtn');
+function routeClient(clientData, settings) {
+  client = clientData;
+  clientId = client.id;
+  paymentSettings = settings;
+  if (!IS_LINK_FLOW) {
+    pendingSignup = { name: client.name || '', email: client.email || '', phone: client.phone || '' };
+    const logout = document.getElementById('clientLogoutBtn');
+    if (logout) logout.classList.remove('hidden');
+    if (!String(client.phone || '').trim()) { renderCompleteSignup(); return; }
+  }
+  const localClaim = localPayment(client);
+  if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref && client.payment_claimed_at) {
+    renderVerification(client, localClaim, Number(localClaim.amount) || 0); return;
+  }
+  if (client.access !== true || client.status !== 'ACTIVE') { renderPending(client, paymentSettings); return; }
+  renderDashboard(client);
+}
+
+async function loadByLink() {
   try {
     if (!accessToken) {
       const { data, error } = await supabase.auth.getSession();
@@ -736,52 +736,53 @@ async function loadClient() {
     }
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
-      headers: authHeaders(),
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
       cache: 'no-store',
-      body: JSON.stringify({})
+      body: JSON.stringify({ id: LINK_ID, token: LINK_TOKEN })
     });
+    let payload = {};
+    try { payload = await response.json(); } catch (_) {}
+    if (!response.ok || !payload.client || !payload.settings) {
+      if (response.status === 401) {
+        showMessage('Invalid or revoked client link', 'Ask AlphaEdge support on Telegram for a fresh secure access link.', '×');
+      } else {
+        showMessage('Dashboard temporarily unavailable', 'The secure dashboard service could not complete the request. Please try again later.', '!');
+      }
+      return;
+    }
+    routeClient(payload.client, payload.settings);
+  } catch (error) {
+    console.error('Link load failed:', error);
+    showMessage('Connection error', 'Check your internet connection and reload this page.', '!');
+  }
+}
+
+async function loadClient() {
+  try {
+    if (!accessToken) {
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      if (!data.session) { renderLogin(); return; }
+      accessToken = data.session.access_token;
+      pendingSignup = { name: '', email: data.session.user?.email || '', phone: '' };
+    }
+    const response = await apiPost({});
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.client || !payload.settings) {
       if (response.status === 403 && payload.error === 'client_account_not_linked') {
         renderCompleteSignup();
       } else if (response.status === 403 && payload.error === 'admin_use_admin_console') {
-        await supabase.auth.signOut();
-        accessToken = '';
+        await sb.auth.signOut(); accessToken = '';
         renderLogin('Administrator accounts must use the separate admin console.');
       } else if (response.status === 401 || response.status === 403) {
-        await supabase.auth.signOut();
-        accessToken = '';
+        await sb.auth.signOut(); accessToken = '';
         renderLogin('This email is not linked to an active client account. Sign in or contact AlphaEdge support.');
       } else {
         showMessage('Dashboard temporarily unavailable', 'The secure dashboard service could not complete the request. Please try again later.', '!');
       }
       return;
     }
-    client = payload.client;
-    clientId = client.id;
-    paymentSettings = payload.settings;
-    pendingSignup = {
-      name: client.name || '',
-      email: client.email || '',
-      phone: client.phone || ''
-    };
-    if (logout) logout.classList.remove('hidden');
-    // A verified account created before mobile became mandatory must complete
-    // its missing phone details before the pending-account screen is shown.
-    if (!String(client.phone || '').trim()) {
-      renderCompleteSignup();
-      return;
-    }
-    const localClaim = localPayment(client);
-    if (localClaim && localClaim.purpose === 'CAPITAL REQUEST' && localClaim.ref && client.payment_claimed_at) {
-      renderVerification(client, localClaim, Number(localClaim.amount) || 0);
-      return;
-    }
-    if (client.access !== true || client.status !== 'ACTIVE') {
-      renderPending(client, paymentSettings);
-      return;
-    }
-    renderDashboard(client);
+    routeClient(payload.client, payload.settings);
   } catch (error) {
     console.error('Dashboard load failed:', error);
     const detail = error && error.message ? String(error.message).slice(0, 180) : 'Unknown browser error';
@@ -789,20 +790,14 @@ async function loadClient() {
       renderLogin('Authentication service unavailable. Reload and try again. (' + detail + ')');
     } else {
       stopChart();
-      app.innerHTML =
-        '<section class="panel error-screen"><div class="lock-icon">!</div>' +
-        '<h2>Dashboard could not finish loading</h2>' +
-        '<p class="muted">Your sign-in may still be valid. Check your connection and retry. Technical detail: ' + esc(detail) + '</p>' +
-        '<button class="primary-btn" id="retryDashboardBtn" type="button">RETRY DASHBOARD</button></section>';
+      app.innerHTML = '<section class="panel error-screen"><div class="lock-icon">!</div><h2>Dashboard could not finish loading</h2><p class="muted">Your sign-in may still be valid. Check your connection and retry. Technical detail: ' + esc(detail) + '</p><button class="primary-btn" id="retryDashboardBtn" type="button">RETRY DASHBOARD</button></section>';
       const retry = document.getElementById('retryDashboardBtn');
-      if (retry) retry.addEventListener('click', () => {
-        retry.disabled = true;
-        retry.textContent = 'RETRYING…';
-        loadClient();
-      });
+      if (retry) retry.addEventListener('click', () => { retry.disabled = true; retry.textContent = 'RETRYING…'; loadClient(); });
     }
   }
 }
+
+async function bootOtp() { await loadClient(); }
 
 document.addEventListener('submit', event => {
   if (!event.target) return;
@@ -817,8 +812,8 @@ document.addEventListener('click', event => {
 });
 
 const logoutButton = document.getElementById('clientLogoutBtn');
-if (logoutButton) logoutButton.addEventListener('click', async () => {
-  await supabase.auth.signOut();
+if (logoutButton && !IS_LINK_FLOW && sb) logoutButton.addEventListener('click', async () => {
+  await sb.auth.signOut();
   accessToken = '';
   clientId = '';
   client = null;
@@ -828,5 +823,5 @@ if (logoutButton) logoutButton.addEventListener('click', async () => {
   renderLogin('You have signed out.');
 });
 
-loadClient();
+if (IS_LINK_FLOW) { loadByLink(); } else { bootOtp(); }
 })();

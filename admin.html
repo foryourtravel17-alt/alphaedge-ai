@@ -122,10 +122,12 @@
           <div class="form-actions">
             <button class="primary-btn" id="saveBtn" type="submit">SAVE TO DATABASE</button>
             <button class="secondary-btn" id="newBtn" type="button">NEW CLIENT</button>
+            <button class="secondary-btn" id="generateLinkBtn" type="button">GENERATE / COPY PRIVATE LINK</button>
           </div>
+          <p class="helper">Primary client path: save a client record to generate a private access link. For an existing client, this button rotates the link and invalidates the previous token. Treat the link like a password; it remains valid until rotated.</p>
           <div class="divider"></div>
-          <div class="eyebrow">SELF-SERVICE CLIENT / INVESTOR SIGNUP</div>
-          <p class="helper">Clients open <code>/d</code>, enter their own name and email, complete Cloudflare human verification, then verify the 6-digit code sent to their inbox. No password or private client URL is issued by admin.</p>
+          <div class="eyebrow">SECONDARY · SELF-SERVICE EMAIL OTP</div>
+          <p class="helper">Clients can also open <code>/d</code>, enter their own name, phone and email, complete Cloudflare verification, then verify the 6-digit code. Turnstile and OTP apply only to this self-service route.</p>
           <div class="notice"><strong>Approval workflow:</strong> New verified signups appear in Registered Clients as <strong>PENDING VERIFY</strong>. Review the record, then set status to ACTIVE and enable Grant dashboard access when you are ready. Until then, the client cannot see account figures.</div>
         </form>
         <div class="divider"></div>
@@ -181,7 +183,7 @@ function setMessage(message, success = false) {
 }
 function setBusy(value) {
   busy = value;
-  ['saveBtn','newBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
+  ['saveBtn','newBtn','generateLinkBtn','refreshBtn','exportBtn','logoutBtn','savePaymentBtn','markVerifiedBtn','autoCurveBtn'].forEach(id => {
     if ($(id)) $(id).disabled = value;
   });
 }
@@ -190,6 +192,22 @@ function randomHex(bytes = 32) {
   const data = new Uint8Array(bytes);
   crypto.getRandomValues(data);
   return Array.from(data, b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sha256Hex(value) {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+function clientLink(id, secret) {
+  return location.origin + '/d?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(secret);
+}
+async function copyText(value) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(value); return true; }
+    catch (_) { window.prompt('Copy this private client link:', value); return false; }
+  }
+  window.prompt('Copy this private client link:', value);
+  return false;
 }
 function newClientId() {
   return 'CL-' + randomHex(5).toUpperCase();
@@ -528,16 +546,16 @@ async function saveClient(event) {
     } else {
       let id = $('clientId').value.trim();
       if (!/^CL-[A-Z0-9-]{3,40}$/i.test(id)) throw new Error('Invalid client ID.');
-
-      // Create only the client record here. A separate Supabase Auth login is
-      // created explicitly after the record has been saved.
       let data = null;
+      let privateToken = '';
       let lastError = null;
       for (let attempt = 0; attempt < 4; attempt += 1) {
         if (attempt > 0) {
           id = newClientId();
           $('clientId').value = id;
         }
+        privateToken = randomHex(32);
+        const tokenHash = await sha256Hex(privateToken);
         const suffix = id.slice(-8);
         const payload = {
           id,
@@ -546,23 +564,22 @@ async function saveClient(event) {
           joined: new Date().toISOString().slice(0, 10)
         };
         const result = await sb.from('ae_clients').insert(payload).select('id').single();
-        if (!result.error) {
-          data = result.data;
-          break;
-        }
+        if (!result.error) { data = result.data; break; }
         lastError = result.error;
         if (result.error.code !== '23505') throw result.error;
       }
       if (!data) throw lastError || new Error('Could not allocate a unique client ID.');
-
       selectedId = data.id;
-      setMessage('Client record saved. Add an email and password below to create its separate login.', true);
+      await copyText(clientLink(data.id, privateToken));
+      setMessage('Client created. Private access link generated; it was copied or displayed once. Store and share it securely.', true);
+      toast('Client created. Private link generated.');
       try {
         await loadClients();
         selectClient(data.id);
+        setMessage('Client saved. The private access link was copied or displayed once; it remains valid until rotated.', true);
       } catch (refreshError) {
         $('sourceLabel').textContent = 'Client saved; list refresh failed: ' + (refreshError.message || 'Unknown error');
-        setMessage('Client was saved. Refresh the client list to view it. ' + (refreshError.message || ''), true);
+        setMessage('Client was saved. The private link was generated. Refresh the client list to view it. ' + (refreshError.message || ''), true);
       }
     }
   } catch (error) {
@@ -574,6 +591,31 @@ async function saveClient(event) {
   }
 }
 
+async function rotateClientLink() {
+  if (busy) return;
+  if (!selectedId) {
+    toast('Save the new client first. Its private link is generated automatically.');
+    return;
+  }
+  setBusy(true);
+  try {
+    await verifyAdmin();
+    const privateToken = randomHex(32);
+    const tokenHash = await sha256Hex(privateToken);
+    const { error } = await sb.from('ae_clients')
+      .update({ access_token_hash: tokenHash })
+      .eq('id', selectedId);
+    if (error) throw error;
+    await copyText(clientLink(selectedId, privateToken));
+    setMessage('Private link rotated. The previous link is now invalid; the new link was copied or displayed once.', true);
+    toast('New private link generated.');
+  } catch (error) {
+    setMessage(error.message || 'Could not generate client link.');
+    toast(error.message || 'Link generation failed.');
+  } finally {
+    setBusy(false);
+  }
+}
 
 function exportCsv() {
   const headers = ['id','name','email','phone','plan','status','access','capital','pnl_today','win_rate','trades','joined','ticket'];
@@ -677,6 +719,7 @@ $('markVerifiedBtn').addEventListener('click', markPaymentVerified);
 $('autoCurveBtn').addEventListener('click', autoGenerateCurve);
 $('clientForm').addEventListener('submit', saveClient);
 $('newBtn').addEventListener('click', resetForm);
+$('generateLinkBtn').addEventListener('click', rotateClientLink);
 
 $('refreshBtn').addEventListener('click', async () => {
   if (busy) return;

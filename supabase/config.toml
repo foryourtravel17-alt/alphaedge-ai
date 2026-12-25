@@ -1,0 +1,7 @@
+project_id = "qyeugkptuslyygadwiho"
+
+[functions.client-dashboard]
+verify_jwt = false
+
+[functions.client-dashboard-auth]
+verify_jwt = true
