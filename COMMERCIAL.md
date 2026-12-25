@@ -73,3 +73,18 @@ Acceptance checklist:
 2. Supply and independently verify payment details only if a lawful payment flow is later approved. Until then, leave payments OFF.
 3. Nominate a consenting test client and approve a test window/environment for the end-to-end validation.
 4. Obtain qualified review of commercial terms and any regulated-service implications before offering or collecting payment.
+
+
+## Pricing and payout claims — BLOCKED / NOT APPROVED
+
+No client-facing pricing ladder or capital-funding offer is approved by this repository handoff. The proposed staged amounts (access fee, capital amounts, premium tier and funded-account amount) must not be published or collected until the exact service, recipient, terms, regulatory position, refund mechanics and tax treatment have been independently reviewed and approved.
+
+**No withdrawal-activation fee may be charged as a condition of releasing a client's funds.** Do not describe a withdrawal fee as refundable or claim a payout cycle has been processed unless a real, lawful, independently verifiable payment record supports that statement. Do not advertise a payout amount, timeline or guarantee. No payout, custody, deposit-taking or funded-account service is currently enabled.
+
+GST wording is also blocked pending advice from a qualified Indian tax professional. Do not claim that GST is or is not chargeable, or that registration is pending, without verifying the entity's actual registration and tax obligations.
+
+## Authentication email delivery blocker — PRODUCTION BLOCKED
+
+Supabase built-in SMTP is rate-limited and is not intended for production. It currently limits the project to 2 emails per hour and restricts delivery to pre-authorized team addresses. Production se pehle custom SMTP (Resend/Brevo) configure karna zaroori hai, warna OTP mails fail hongi. Configure and test a verified sender domain, SPF/DKIM/DMARC, SMTP credentials, delivery logs and the Auth email rate limit before enabling public self-service OTP. Do not disable email confirmation or CAPTCHA to work around delivery failures.
+
+Reference: https://supabase.com/docs/guides/auth/auth-smtp
