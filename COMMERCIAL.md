@@ -15,7 +15,7 @@ This document defines the safe, honest path from the current development-stage c
 - The paper simulator is a separate owner-only demonstration using synthetic fixtures. It is not the client dashboard's source of performance figures.
 - No broker integration, real orders, real-money trading, deposits, custody, payouts or automated payment verification are enabled.
 - Payment settings remain OFF. No verified UPI ID, payee QR or USDT destination is approved for client use.
-- Official client support is Telegram `@alphaedge_clientcare` (owner-confirmed). Client support actions open this Telegram identity; there is no separate WhatsApp or personal support contact requirement.
+- Official client support is Telegram `@alphaedge_clientcare` (owner-confirmed). Client support actions open this Telegram identity; no separate personal support identity is required.
 - The announcements channel is private and has member approval enabled. Keep its private invite URL/token out of GitHub and public source files; share it directly with intended clients when appropriate.
 
 ## Work sequence
