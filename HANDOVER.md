@@ -404,9 +404,9 @@ This is a technical handover of the current implementation, not a claim that the
 - Working branch: `feature/client-commercial-readiness`.
 - Draft PR: [#7 — Client commercial readiness](https://github.com/foryourtravel17-alt/alphaedge-ai/pull/7).
 - PR base: `feature/paper-engine-safety-v2`; this is a stacked draft PR, not a merge to `main`.
-- Latest recorded head at this handoff: `2837a9a625fd2f28b17d9fafa139b55dd7c71a8a` before the Telegram support follow-up commits. Recheck the PR head before relying on this SHA.
-- Changes in this series: honest administrator-maintained metric labels/disclosure, Telegram support routing, commercial readiness checklist, handover updates, and CI assertions.
-- CI run `51745732484` (run #249) passed both jobs: static smoke and deterministic paper-engine tests. The run occurred before the Telegram support follow-up commits; a fresh run is required for those latest changes.
+- Latest application/support commit validated by CI: `44dbbe74b18169804b66e34a3e487d0b1c4158c2`.
+- Changes in this series: honest administrator-maintained metric labels/disclosure, Telegram-only support routing, commercial readiness checklist, handover updates, and CI assertions.
+- GitHub Actions run `51746526047` (run #258) passed both jobs on the latest application/support commit: static smoke and deterministic Node-native paper-engine tests. The production route reachability step was skipped, so this is not a production uptime or deployment verification.
 
 ### Commercial readiness / first-client gate
 - Preview onboarding path uses the client's own email and six-digit OTP after Cloudflare Turnstile; a new record remains pending until an admin approves it.
