@@ -258,6 +258,30 @@ jobs:
             exit 1
           fi
 
+      - name: Verify owner-only paper account migration cannot admit client or investor roles
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const migration = fs.readFileSync('supabase/migrations/20261224150000_owner_only_paper_accounts.sql', 'utf8');
+          const required = [
+            'drop policy if exists "ae_paper_accounts_read_owner_or_admin"',
+            'drop policy if exists "ae_paper_accounts_insert_active_owner"',
+            'drop policy if exists "ae_paper_accounts_update_owner_or_admin"',
+            "lower(coalesce((select auth.jwt())->>'email','')) = 'foryourtravel17@gmail.com'",
+            '(select private.ae_is_admin())',
+            'client_id is null'
+          ];
+          for (const fragment of required) {
+            if (!migration.includes(fragment)) throw new Error('Owner-only migration is missing required restriction: ' + fragment);
+          }
+          if (/role\s*=\s*any\s*\(array\s*\[\s*'[^']*client|role\s*=\s*'investor'|role\s*=\s*'demo'/i.test(migration)) {
+            throw new Error('Owner-only paper-account migration must not grant client, investor, or demo role access.');
+          }
+          for (const policy of ['ae_paper_accounts_owner_read','ae_paper_accounts_owner_insert','ae_paper_accounts_owner_update']) {
+            if (!migration.includes('create policy "' + policy + '"')) throw new Error('Missing strict owner policy: ' + policy);
+          }
+          NODE
+
       - name: Check investor demo guardrails
         run: |
           grep -q 'DELAYED · ILLUSTRATIVE' investor-demo.html
