@@ -135,6 +135,15 @@ jobs:
           NODE
           node -e "const v=require('./vercel.json'); if(!v.functions||!v.functions['api/bars.js']||!v.functions['api/bars.js'].includeFiles) throw new Error('includeFiles missing')"
 
+      - name: Check dual client entry routes and Telegram-only support
+        run: |
+          node --test tests/client-entry-routing.test.js
+          ! grep -E 'SUPPORT_WHATSAPP|wa.me/|WhatsApp' app.js admin.html terms.html index.html README.md HANDOVER.md
+          test "$(grep -o 'WhatsApp' COMMERCIAL.md | wc -l)" -eq 1
+          grep -q 'SUPPORT_TELEGRAM = .@alphaedge_clientcare.' app.js
+          grep -q 'verify_jwt = false' supabase/config.toml
+          grep -q 'verify_jwt = true' supabase/config.toml
+
       - name: Check client request history feature
         run: |
           grep -q 'payload.action === "list_requests"' supabase/functions/client-dashboard/index.ts
