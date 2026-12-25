@@ -33,7 +33,7 @@ $('emailForm').addEventListener('submit',async event=>{
 });
 $('otpForm').addEventListener('submit',async event=>{
  event.preventDefault();const email=$('email').value.trim().toLowerCase(),token=$('otp').value.trim();
- if(!/^\\d{6}$/.test(token)){message('Enter the six-digit code from your email.');return;}
+ if(!/^\d{6}$/.test(token)){message('Enter the six-digit code from your email.');return;}
  $('verifyBtn').disabled=true;$('verifyBtn').textContent='VERIFYING…';
  try{
   const {data,error}=await supabase.auth.verifyOtp({email,token,type:'email'});
