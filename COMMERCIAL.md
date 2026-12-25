@@ -15,7 +15,8 @@ This document defines the safe, honest path from the current development-stage c
 - The paper simulator is a separate owner-only demonstration using synthetic fixtures. It is not the client dashboard's source of performance figures.
 - No broker integration, real orders, real-money trading, deposits, custody, payouts or automated payment verification are enabled.
 - Payment settings remain OFF. No verified UPI ID, payee QR or USDT destination is approved for client use.
-- A private Telegram channel has been created for official announcements. Its invite URL is a credential and must not be committed to this repository. A separate one-to-one support identity/contact is still to be confirmed; a broadcast channel is not a substitute for individual support.
+- Official client support is Telegram `@alphaedge_clientcare` (owner-confirmed). Client support actions open this Telegram identity; there is no separate WhatsApp or personal support contact requirement.
+- The announcements channel is private and has member approval enabled. Keep its private invite URL/token out of GitHub and public source files; share it directly with intended clients when appropriate.
 
 ## Work sequence
 
@@ -38,7 +39,7 @@ Maintain this document and the project handover as the source of truth for produ
 
 ### T5 — Handover and operational controls
 
-Keep production URLs, auth paths, RLS boundaries, payment-off status, support contact and owner-only paper-engine restrictions documented. Do not mix AlphaEdge resources with Bullseye Theory.
+Keep production URLs, auth paths, RLS boundaries, payment-off status, the official Telegram support ID `@alphaedge_clientcare`, and owner-only paper-engine restrictions documented. Do not mix AlphaEdge resources with Bullseye Theory.
 
 ### T6 — First-client validation (OWNER ACTION REQUIRED)
 
@@ -68,7 +69,7 @@ Acceptance checklist:
 
 ## Owner actions needed
 
-1. Confirm the separate one-to-one Telegram support contact; keep the announcement channel private.
+1. Use `@alphaedge_clientcare` as the official Telegram support identity; no separate personal or WhatsApp support contact is required. Keep the private channel invite link restricted.
 2. Supply and independently verify payment details only if a lawful payment flow is later approved. Until then, leave payments OFF.
 3. Nominate a consenting test client and approve a test window/environment for the end-to-end validation.
 4. Obtain qualified review of commercial terms and any regulated-service implications before offering or collecting payment.
