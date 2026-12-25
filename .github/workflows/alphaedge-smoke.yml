@@ -163,6 +163,9 @@ jobs:
           grep -q 'verify_jwt = false' supabase/config.toml
           grep -q 'verify_jwt = true' supabase/config.toml
 
+      - name: Inventory Edge Function JWT configuration without changing settings
+        run: node scripts/check-edge-function-config.js
+
       - name: Check client request history feature
         run: |
           grep -q 'payload.action === "list_requests"' supabase/functions/client-dashboard/index.ts
