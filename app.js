@@ -733,7 +733,7 @@ async function loadByLink() {
     try { payload = await response.json(); } catch (_) {}
     if (!response.ok || !payload.client || !payload.settings) {
       if (response.status === 401) {
-        showMessage('Invalid or expired client link', 'Ask AlphaEdge support on Telegram for a fresh secure access link.', '×');
+        showMessage('Invalid or revoked client link', 'Ask AlphaEdge support on Telegram for a fresh secure access link.', '×');
       } else {
         showMessage('Dashboard temporarily unavailable', 'The secure dashboard service could not complete the request. Please try again later.', '!');
       }
