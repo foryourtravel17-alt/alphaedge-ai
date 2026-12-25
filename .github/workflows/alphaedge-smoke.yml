@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'feature/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/**']
   workflow_dispatch:
   schedule:
     - cron: '30 3 * * *'
@@ -142,6 +142,10 @@ jobs:
           grep -q 'Admin-reported P&amp;L' app.js
           grep -q 'Reported win rate' app.js
           grep -q 'not independently verified trading results' app.js
+          grep -q "SUPPORT_TELEGRAM = '@alphaedge_clientcare'" app.js
+          grep -q 'https://t.me/alphaedge_clientcare' app.js
+          grep -q 'Telegram Support @alphaedge_clientcare' index.html
+          ! grep -q 'wa.me/' app.js
           ! grep -q 'LIVE EXPERIENCE' app.js
           grep -q 'refreshRequestsBtn' app.js
           if grep -q 'Recent activity' app.js; then
