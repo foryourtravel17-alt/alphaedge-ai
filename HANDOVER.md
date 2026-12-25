@@ -428,3 +428,72 @@ This is a technical handover of the current implementation, not a claim that the
 - Confirm the Telegram link opens the intended support destination from a client device.
 - Nominate a consenting test client and approve a non-production test window for OTP, admin approval, RLS isolation, requests, logout and revocation.
 - Keep payment settings OFF and do not enable scheduled paper execution.
+
+
+## 14. Dual client entry flow + release blockers — 25 December 2026
+
+### Primary route — admin-issued private client link
+- `/d?id=<client-id>&t=<random-token>` is the primary client path.
+- `app.js` parses both URL parameters and routes to `loadByLink()` only when both are present.
+- Link requests call `/functions/v1/client-dashboard`; the response is passed to shared `routeClient(client, settings)`.
+- Admin creates a 256-bit random token, stores only its SHA-256 hash in `ae_clients.access_token_hash`, and copies/displays the link once.
+- Existing clients can rotate their token; the prior token hash is replaced and the old link stops working.
+- Token expiry is NOT implemented in the current schema/function. A link remains valid until rotated/replaced. Do not describe it as automatically expiring. Add expiry only with an approved schema migration and tests.
+- The URL token is a bearer credential. Share it only with the intended client over a trusted channel; never paste it into tickets, screenshots, analytics or GitHub.
+
+### Secondary route — self-service OTP
+- Opening `/d` without both `id` and `t` enters `bootOtp()`.
+- Cloudflare Turnstile and six-digit Supabase email OTP apply only to this path.
+- OTP calls use `/functions/v1/client-dashboard-auth` and a Supabase user session.
+- `apiPost(payload)` dispatches link-flow calls to `client-dashboard` with the URL id/token and OTP-flow calls to `client-dashboard-auth` with the session bearer token.
+- Client signup, payment reference submission, client requests and request history now use the shared helper. Link bootstrap remains a direct token-authenticated read by design.
+- Both routes share `routeClient(client, settings)`, which applies the same status/access gate before showing account information.
+
+### Admin link controls
+- Admin now has a **GENERATE / COPY PRIVATE LINK** action.
+- New manually created client records generate the token as part of the save transaction and copy/display the private link once.
+- Existing records rotate the link when the button is pressed.
+- The UI explains that the link is valid until rotated. No raw token is stored in the database or committed to source control.
+
+### Supabase Edge Function configuration
+- Added `supabase/config.toml` with `client-dashboard.verify_jwt = false` because that function authenticates the high-entropy link token itself.
+- `client-dashboard-auth.verify_jwt = true` remains enabled because it requires a Supabase user JWT.
+- This configuration is committed to the feature branch only. It has NOT been applied to the hosted Supabase project. Deployment requires explicit approval and a controlled verification window.
+- The link endpoint uses a service-side secret to read/update records after validating the SHA-256 token hash. No service key is present in browser code.
+- The current link token has no time-based expiry or database-backed rate limiter. Rotation is the current revocation mechanism. These are release-hardening items before broad client distribution.
+
+### Telegram and WhatsApp cleanup
+- `SUPPORT_TELEGRAM = '@alphaedge_clientcare'` is the only support identity constant in `app.js`.
+- Support links construct the Telegram deep link with a prefilled client reference.
+- Legacy messaging references were removed from client-facing source/docs; the single historical exception remains in `COMMERCIAL.md` as requested.
+- Verification wording now says “sending screenshot now”; the UI does not claim an attachment was sent automatically.
+
+### Investor preview route
+- `investor-preview.html`, `investor-preview.js`, and `investor-preview.css` exist in the repository.
+- `vercel.json` already contains `/investor-preview -> /investor-preview.html`; the page should be retained, not deleted.
+- Static CI verifies the rewrite and all three assets. Production currently remains stale/404 until a Vercel deployment includes this branch. No production deployment was performed.
+
+### SMTP blocker
+- Supabase built-in SMTP is for testing, restricts delivery to pre-authorized team addresses and is limited to 2 emails/hour project-wide.
+- Production self-service OTP requires a custom SMTP provider (e.g. Resend or Brevo), verified sender domain, SPF/DKIM/DMARC and a delivery test. No SMTP credentials were added or configured.
+- See `COMMERCIAL.md` and https://supabase.com/docs/guides/auth/auth-smtp.
+
+### Pricing / payout guardrail
+- The requested staged pricing/capital ladder was not added as client-facing copy.
+- In particular, no ₹15,000 withdrawal-activation charge or “refundable” claim is approved. Do not charge a fee as a condition of releasing client funds or promise a payout amount/timeline.
+- Pricing, any capital handling, refund policy and GST wording remain blocked pending qualified legal/tax review and verified operating arrangements.
+
+### Latest CI and current release status
+- New Node-native regression suite: `tests/client-entry-routing.test.js` (8 tests).
+- Run #281 (`51748125768`) static-smoke job passed, including app syntax, admin inline syntax, Vercel rewrites, all 8 client-routing tests, Telegram-only checks, and existing static guardrails.
+- Paper-engine job was still in progress at the last check; verify final run conclusion before merge.
+- Earlier run #279 failed only because an old CI grep expected a literal Telegram URL constant; the assertion was updated to check the dynamic Telegram URL construction. Run #281 then passed static-smoke.
+- No production Vercel deployment, Supabase Edge Function deployment, database migration, auth identity/role change, payment activation or production data write was performed.
+
+### Next actions
+1. Verify final run #281 paper-engine job result.
+2. Verify a generated link on a non-production environment and confirm that rotating it invalidates the prior link.
+3. Confirm Supabase hosted function settings match the committed `config.toml` before enabling link-only requests.
+4. Configure custom SMTP and test OTP delivery to a non-team test address.
+5. Run client RLS isolation and link-token negative tests with a consenting test account.
+6. Deploy to a Vercel preview, validate `/investor-preview`, `/d`, link and OTP routes, then request explicit production cutover approval.
