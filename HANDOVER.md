@@ -485,9 +485,9 @@ This is a technical handover of the current implementation, not a claim that the
 
 ### Latest CI and current release status
 - New Node-native regression suite: `tests/client-entry-routing.test.js` (8 tests).
-- Run #281 (`51748125768`) static-smoke job passed, including app syntax, admin inline syntax, Vercel rewrites, all 8 client-routing tests, Telegram-only checks, and existing static guardrails.
-- Paper-engine job was still in progress at the last check; verify final run conclusion before merge.
-- Earlier run #279 failed only because an old CI grep expected a literal Telegram URL constant; the assertion was updated to check the dynamic Telegram URL construction. Run #281 then passed static-smoke.
+- Run #281 (`51748125768`) passed both static-smoke and deterministic paper-engine tests.
+- Run #286 (`51748288340`) passed both jobs on the final handover commit: static-smoke and deterministic paper-engine tests. The 8 Node-native client-entry tests passed, as did app/admin syntax, Vercel rewrite/assets, Telegram-only checks, secret guards and existing paper-engine checks.
+- Run #284 exposed a documentation-only legacy support-channel phrase in the handover; that heading was corrected, and run #286 passed.
 - No production Vercel deployment, Supabase Edge Function deployment, database migration, auth identity/role change, payment activation or production data write was performed.
 
 ### Next actions
