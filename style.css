@@ -264,3 +264,7 @@ a{color:var(--text)!important}.positive,.status-active,.success-text{color:var(-
 .ae-mobile-tabs{display:none}
 @media(max-width:760px){.ae-market{padding:15px!important}.ae-market-head{display:block}.ae-chart-badge{margin-top:10px;font-size:8px}.ae-mobile-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 12px}.ae-mobile-tabs button{padding:10px 6px}.ae-market-grid{display:block}.ae-market-grid>[data-panel]{margin-bottom:10px}.ae-market [data-panel].is-mobile-hidden{display:none}.ae-canvas{height:260px}.ae-toolbar{align-items:flex-start}.ae-indicators{gap:9px}#aeStatus{width:100%;margin-left:0}}
 @media(prefers-reduced-motion:reduce){.ae-market *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+
+/* Telegram support action — inherits the locked neutral primary button treatment. */
+.support-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
