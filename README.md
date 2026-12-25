@@ -28,6 +28,14 @@ Vercel project:
 
 Supabase project is separate from Bullseye Theory. The Render preview's `client-dashboard-auth` function has gateway JWT verification disabled but validates the bearer user session and confirmed email itself. The old `client-dashboard` token endpoint remains active for the existing Vercel frontend.
 
+## Official client support
+
+- Official Telegram support identity: [@alphaedge_clientcare](https://t.me/alphaedge_clientcare).
+- Client portal support actions, the client portal footer, investor-preview footer, and Terms contact section point to this Telegram identity.
+- WhatsApp is not a supported contact path.
+- Never ask clients to send passwords, one-time codes, private access tokens, or full payment credentials.
+- The private announcement-channel invite link is not stored in this repository; share it directly with intended clients when appropriate.
+
 ## Admin access
 
 The designated admin email is `foryourtravel17@gmail.com`. Admin sign-in uses Supabase Auth, Cloudflare Turnstile CAPTCHA and checks the user's `ae_profiles.role = 'admin'` record. Client CRUD is protected by Postgres Row Level Security.
