@@ -723,6 +723,17 @@ function routeClient(clientData, settings) {
 
 async function loadByLink() {
   try {
+    if (!accessToken) {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) { renderLogin(); return; }
+      accessToken = data.session.access_token;
+      pendingSignup = {
+        name: '',
+        email: data.session.user?.email || '',
+        phone: ''
+      };
+    }
     const response = await fetch(FUNCTION_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },

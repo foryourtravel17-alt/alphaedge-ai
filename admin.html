@@ -561,8 +561,7 @@ async function saveClient(event) {
           id,
           ...values,
           ticket: 'AE-TK-' + suffix,
-          joined: new Date().toISOString().slice(0, 10),
-          access_token_hash: tokenHash
+          joined: new Date().toISOString().slice(0, 10)
         };
         const result = await sb.from('ae_clients').insert(payload).select('id').single();
         if (!result.error) { data = result.data; break; }
