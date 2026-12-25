@@ -17,7 +17,7 @@ This is the operational handover for the AlphaEdge AI client portal and admin co
 - Supabase project reference: `qyeugkptuslyygadwiho`
 - Supabase URL: https://qyeugkptuslyygadwiho.supabase.co
 - Designated admin email: `foryourtravel17@gmail.com`
-- Support: official Telegram identity `@alphaedge_clientcare` (owner-confirmed); use Telegram for client support. Do not add WhatsApp support.
+- Support: official Telegram identity `@alphaedge_clientcare` (owner-confirmed); use Telegram for client support. Use Telegram as the only official client-support channel.
 - Telegram announcement channel: private, with approval for new members enabled. Its private invite URL/token must not be committed to Git or public source files.
 
 **Isolation rule:** AlphaEdge AI uses only this repository and its dedicated Supabase project. Do not mix it with Bullseye Theory repositories, databases, functions, credentials, or automations.
@@ -169,7 +169,7 @@ Do not treat this handover as a legal opinion or a compliance certificate.
 - RLS is enabled on all four public tables checked.
 - No server-side secret was found in the inspected frontend source. Keep the Edge Function secret only in Supabase runtime secrets.
 - Client links are bearer credentials. Revoke/rotate compromised links immediately.
-- Support WhatsApp is blank. Client support states now show a clear not-configured notice instead of opening a generic chat link.
+- Historical support fallback note superseded: the official Telegram support identity is now configured and shown in the client portal.
 
 ## 10. CI/CD and release checks
 
@@ -397,7 +397,7 @@ This is a technical handover of the current implementation, not a claim that the
 - The client portal now directs support actions (paused access, payment/status assistance and related help) to `https://t.me/alphaedge_clientcare`.
 - The portal also shows the prepared client ID/ticket reference so the client can include it in their Telegram message. Users must never send passwords, OTPs or private access tokens.
 - Main client portal footer and investor-preview footer display the Telegram support identity. Terms contact section identifies the same support ID.
-- WhatsApp support buttons and generic WhatsApp fallback URLs were removed from the client support flow.
+- Legacy messaging fallback buttons and generic chat URLs were removed from the client support flow.
 - The announcement channel is private with “Approve new members” enabled. Its invite URL is intentionally excluded from source control.
 
 ### Current development branch and review
