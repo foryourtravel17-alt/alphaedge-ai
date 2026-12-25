@@ -139,6 +139,10 @@ jobs:
         run: |
           grep -q 'payload.action === "list_requests"' supabase/functions/client-dashboard/index.ts
           grep -q 'MY REQUESTS' app.js
+          grep -q 'Admin-reported P&amp;L' app.js
+          grep -q 'Reported win rate' app.js
+          grep -q 'not independently verified trading results' app.js
+          ! grep -q 'LIVE EXPERIENCE' app.js
           grep -q 'refreshRequestsBtn' app.js
           if grep -q 'Recent activity' app.js; then
             echo "Internal activity feed must not appear in the client dashboard."
