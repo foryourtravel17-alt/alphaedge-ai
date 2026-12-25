@@ -5,7 +5,8 @@
 const SUPABASE_URL = 'https://qyeugkptuslyygadwiho.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PlWFllLeUDKH6xjdCoJnWg_u5lAF4VC';
 const FUNCTION_URL = SUPABASE_URL + '/functions/v1/client-dashboard-auth';
-const SUPPORT_WHATSAPP = ''; // CHANGE: Set the AlphaEdge support number with country code, digits only.
+const SUPPORT_TELEGRAM = '@alphaedge_clientcare';
+const SUPPORT_TELEGRAM_URL = 'https://t.me/alphaedge_clientcare';
 const USDT_INR_RATE = 83;
 const TURNSTILE_SITE_KEY = '0x4AAAAAAG-jk-XtTMqhyCCS';
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -277,21 +278,12 @@ function localPayment(client) {
   }
 }
 
-function whatsappUrl(message) {
-  const text = encodeURIComponent(message);
-  const number = String(SUPPORT_WHATSAPP || '').replace(/\D/g, '');
-  return number
-    ? 'https://wa.me/' + number + '?text=' + text
-    : 'https://wa.me/?text=' + text;
-}
-
-function supportButton(message, label = 'WHATSAPP SUPPORT') {
-  const number = String(SUPPORT_WHATSAPP || '').replace(/\\D/g, '');
-  if (!number) {
-    return '<div class="notice">Support contact is not configured yet. Please use the contact details shared directly by AlphaEdge.</div>';
-  }
-  return '<a class="primary-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="' +
-    esc(whatsappUrl(message)) + '">' + esc(label) + '</a>';
+function supportButton(message, label = 'OPEN TELEGRAM SUPPORT') {
+  return '<div class="notice"><strong>Official Telegram support: ' + esc(SUPPORT_TELEGRAM) + '</strong>' +
+    '<p>Open Telegram and send the reference below. Never share passwords, OTPs or private access tokens.</p>' +
+    '<div class="mono support-message">' + esc(message) + '</div></div>' +
+    '<a class="primary-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener noreferrer" href="' +
+    esc(SUPPORT_TELEGRAM_URL) + '">' + esc(label) + '</a>';
 }
 
 function ticketLine(client) {
