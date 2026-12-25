@@ -71,7 +71,7 @@ jobs:
           grep -q 'email_confirmed_at' supabase/functions/client-dashboard-auth/index.ts
           grep -q 'PENDING_VERIFY' supabase/functions/client-dashboard-auth/index.ts
           grep -q 'ae_clients_email_lower_unique' supabase/migrations/20261224000100_add_client_signup_email.sql
-          grep -q 'SELF-SERVICE CLIENT / INVESTOR SIGNUP' admin.html
+          grep -q 'SELF-SERVICE EMAIL OTP' admin.html
           ! grep -q 'CREATE CLIENT LOGIN' admin.html
           ! grep -q 'clientLoginPassword' admin.html
 
