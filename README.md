@@ -32,7 +32,7 @@ Supabase project is separate from Bullseye Theory. The Render preview's `client-
 
 - Official Telegram support identity: [@alphaedge_clientcare](https://t.me/alphaedge_clientcare).
 - Client portal support actions, the client portal footer, investor-preview footer, and Terms contact section point to this Telegram identity.
-- WhatsApp is not a supported contact path.
+- Use only the official Telegram support identity listed above.
 - Never ask clients to send passwords, one-time codes, private access tokens, or full payment credentials.
 - The private announcement-channel invite link is not stored in this repository; share it directly with intended clients when appropriate.
 
