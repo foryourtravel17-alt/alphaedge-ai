@@ -24,7 +24,6 @@ if (!IS_LINK_FLOW && window.supabase) {
   });
 }
 const app = document.getElementById('app');
-let clientId = '';
 let accessToken = '';
 let clientCaptchaToken = '';
 let clientCaptchaWidget = null;
