@@ -462,7 +462,7 @@ This is a technical handover of the current implementation, not a claim that the
 - The link endpoint uses a service-side secret to read/update records after validating the SHA-256 token hash. No service key is present in browser code.
 - The current link token has no time-based expiry or database-backed rate limiter. Rotation is the current revocation mechanism. These are release-hardening items before broad client distribution.
 
-### Telegram and WhatsApp cleanup
+### Telegram-only support cleanup
 - `SUPPORT_TELEGRAM = '@alphaedge_clientcare'` is the only support identity constant in `app.js`.
 - Support links construct the Telegram deep link with a prefilled client reference.
 - Legacy messaging references were removed from client-facing source/docs; the single historical exception remains in `COMMERCIAL.md` as requested.
