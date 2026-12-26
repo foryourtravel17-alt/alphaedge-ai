@@ -33,6 +33,9 @@ jobs:
       - name: Check investor paper terminal syntax
         run: node --check investor-demo.js
 
+      - name: Test self-service demo role access and OTP assets
+        run: node --test tests/demo-role-access.test.js
+
       - name: Check canvas chart renderer syntax
         run: node --check charts.js
 
@@ -96,10 +99,13 @@ jobs:
           node - <<'NODE'
           const v = require('./vercel.json');
           const r = v.rewrites || [];
-          for (const p of ['/a-x7k2', '/terms', '/d', '/api/bars', '/investor-demo']) {
+          for (const p of ['/a-x7k2', '/terms', '/d', '/demo', '/api/bars', '/investor-demo']) {
             if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
           }
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
+          for (const asset of ['demo-account.html', 'demo-account.css', 'demo-account.js']) {
+            if (!require('fs').statSync(asset).isFile() || !require('fs').statSync(asset).size) throw new Error('Missing demo asset: ' + asset);
+          }
           NODE
 
       - name: Check bars API and committed fallback JSON
