@@ -21,6 +21,9 @@ for (const line of lines) {
   const header = line.match(/^\[functions\.([a-z0-9-]+)\]$/);
   if (header) {
     current = header[1];
+    if (sections.has(current)) {
+      throw new Error('Config contains a duplicate function section: ' + current);
+    }
     sections.set(current, []);
   } else if (current) {
     if (/^\[/.test(line)) current = null;
