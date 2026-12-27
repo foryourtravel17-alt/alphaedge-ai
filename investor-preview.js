@@ -1,6 +1,7 @@
 (() => {
 'use strict';
 const $=id=>document.getElementById(id);
+const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const money=value=>'₹'+Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const stamp=value=>new Date(Number(value)*1000).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 let replayBusy=false,lastResult=null;
@@ -29,7 +30,7 @@ function renderResult(result){
  $('previewDrawdown').textContent=result.maxDrawdownPct.toFixed(2)+'%';
  $('previewAuditCount').textContent=result.closedTrades+' CLOSED';
  const audit=result.trades.slice(-30),offset=result.trades.length-audit.length;
- const rows=audit.reverse().map((t,i)=>'<tr><td>TRADE #'+(offset+audit.length-i)+'</td><td style="color:'+(t.side==='BUY'?'#34d399':'#f87171')+'">'+t.side+'</td><td>'+Number(t.entry).toFixed(2)+'</td><td>'+Number(t.exit).toFixed(2)+'</td><td>'+t.reason+'</td><td style="color:'+(t.net>=0?'#34d399':'#f87171')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
+ const rows=audit.reverse().map((t,i)=>'<tr><td>TRADE #'+(offset+audit.length-i)+'</td><td style="color:'+(t.side==='BUY'?'#34d399':'#f87171')+'">'+escapeHTML(t.side)+'</td><td>'+Number(t.entry).toFixed(2)+'</td><td>'+Number(t.exit).toFixed(2)+'</td><td>'+escapeHTML(t.reason)+'</td><td style="color:'+(t.net>=0?'#34d399':'#f87171')+'">'+(t.net>=0?'+':'')+money(t.net)+'</td></tr>').join('');
  $('previewAuditBody').innerHTML=rows||'<tr><td colspan="6" class="empty-cell">No closed trade in this sequence. Any open position is excluded from closed-trade counts.</td></tr>';
  renderEquityCurve(result.equityCurve);
  $('previewReplayLabel').textContent='COMPLETE · SYNTHETIC FIXTURE · NOT SAVED';
