@@ -32,6 +32,10 @@ jobs:
 
       - name: Check investor paper terminal syntax
         run: node --check investor-demo.js
+      - name: Check demo terminal syntax
+        run: node --check demo-terminal.js
+      - name: Test self-service demo role access and OTP assets
+        run: node --test tests/demo-role-access.test.js
 
       - name: Check investor preview and paper engine syntax
         run: |
@@ -105,6 +109,7 @@ jobs:
             if (!r.some(x => x.source === p)) throw new Error('Missing rewrite: ' + p);
           }
           JSON.parse(require('fs').readFileSync('vercel.json', 'utf8'));
+          for (const asset of ['demo-account.html','demo-account.css','demo-account.js','demo-terminal.html','demo-terminal.css','demo-terminal.js']) if (!require('fs').statSync(asset).size) throw new Error('Missing demo asset: '+asset);
           NODE
 
       - name: Verify investor preview static asset bundle

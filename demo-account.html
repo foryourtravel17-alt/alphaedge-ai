@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c"><meta name="description" content="Create a free AlphaEdge AI paper-trading demo account">
+<title>AlphaEdge AI — Create Demo Account</title>
+<link rel="stylesheet" href="/demo-account.css?v=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="/demo-account.js?v=1" defer></script>
+</head>
+<body>
+<main class="shell">
+<header class="top"><a class="brand" href="/"><span class="mark">A</span><span><b>ALPHAEDGE AI</b><small>SELF-SERVICE DEMO ACCESS</small></span></a><span class="mode">PAPER MODE ONLY</span></header>
+<section class="layout">
+<div class="intro"><span class="eyebrow">FREE DEMO · EMAIL OTP</span><h1>Explore the strategy.<br><em>Risk nothing real.</em></h1><p>Create your own paper-trading account using your Gmail or any valid email address. Verify with a one-time code and start exploring the simulator.</p><div class="features"><span>01 / No deposit</span><span>02 / No broker connection</span><span>03 / Personal cloud demo</span></div></div>
+<section class="card">
+<div class="eyebrow">NEW DEMO ACCOUNT</div><h2 id="formTitle">Verify your email</h2>
+<p class="sub" id="formHint">Enter your email. We'll send a six-digit verification code.</p>
+<form id="emailForm">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@gmail.com">
+<div id="turnstileWrap" class="captcha-wrap"><div id="turnstileMount"></div><small id="captchaHint">Cloudflare verification loads when configured.</small></div>
+<button id="sendBtn" type="submit" disabled> SEND VERIFICATION CODE </button>
+</form>
+<form id="otpForm" class="hidden">
+<label for="otp">Six-digit email code</label><input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000">
+<button id="verifyBtn" type="submit">VERIFY &amp; OPEN DEMO</button>
+<button id="backBtn" class="secondary" type="button">CHANGE EMAIL</button>
+</form>
+<p id="message" class="message" role="status" aria-live="polite"></p>
+<p class="fine">By continuing, you agree to use this terminal for simulation only. All balances and trades are virtual. Market data may be delayed or illustrative. No real orders, deposits, withdrawals or investment returns are provided.</p>
+</section>
+</section>
+<footer>ALPHAEDGE AI · DEMO ACCESS · <a href="/terms">TERMS &amp; CONDITIONS</a></footer>
+</main>
+</body></html>
